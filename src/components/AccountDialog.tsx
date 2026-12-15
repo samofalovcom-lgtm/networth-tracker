@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { parseAmount } from '../lib/money'
-import { CATEGORIES, CURRENCIES, type Account, type Kind } from '../lib/types'
+import { BANK_SUGGESTIONS, CATEGORIES, CURRENCIES, type Account, type Kind } from '../lib/types'
 import { Dialog } from './Dialog'
 
 interface Props {
   open: boolean
   account: Account | null
   initialKind?: Kind
+  initialBank?: string | null
+  banks: string[]
+  showBank: boolean
   baseCurrency: string
   onClose: () => void
   onSave: (a: Omit<Account, 'id'>) => void
@@ -15,12 +18,13 @@ interface Props {
 export function AccountDialog(p: Props) {
   return (
     <Dialog open={p.open} onClose={p.onClose} title={p.account ? 'Изменить счёт' : p.initialKind === 'liability' ? 'Новый долг' : 'Новый счёт'}>
-      <AccountForm key={p.account?.id ?? 'new-' + p.initialKind} {...p} />
+      <AccountForm key={p.account?.id ?? `new-${p.initialKind}-${p.initialBank ?? ''}`} {...p} />
     </Dialog>
   )
 }
 
-function AccountForm({ account, initialKind, baseCurrency, onClose, onSave }: Props) {
+function AccountForm({ account, initialKind, initialBank, banks, showBank, baseCurrency, onClose, onSave }: Props) {
+  const [bank, setBank] = useState(account ? account.institution ?? '' : initialBank ?? '')
   const [kind, setKind] = useState<Kind>(account?.kind ?? initialKind ?? 'asset')
   const [name, setName] = useState(account?.name ?? '')
   const [category, setCategory] = useState(account?.category ?? CATEGORIES[account?.kind ?? initialKind ?? 'asset'][0])
@@ -38,7 +42,7 @@ function AccountForm({ account, initialKind, baseCurrency, onClose, onSave }: Pr
     const b = parseAmount(balance)
     if (Number.isNaN(b)) return setErr('Введите сумму числом, например 125 000 или 99,50')
     if (!name.trim()) return setErr('Введите название')
-    onSave({ name: name.trim(), kind, category, currency, balance: b })
+    onSave({ name: name.trim(), kind, category, currency, balance: b, ...(showBank ? { institution: bank.trim() || null } : {}) })
   }
 
   return (
@@ -48,6 +52,14 @@ function AccountForm({ account, initialKind, baseCurrency, onClose, onSave }: Pr
         <button type="button" aria-pressed={kind === 'liability'} onClick={() => switchKind('liability')}>Долг</button>
       </div>
       <label>Название<input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Например, Вклад в банке" /></label>
+      {showBank && (
+        <label>Банк или организация <span className="hint">— необязательно</span>
+          <input list="bank-options" maxLength={60} value={bank} onChange={(e) => setBank(e.target.value)} placeholder="Например, Сбербанк" autoComplete="off" />
+          <datalist id="bank-options">
+            {[...new Set([...banks, ...BANK_SUGGESTIONS])].map((b) => <option key={b} value={b} />)}
+          </datalist>
+        </label>
+      )}
       <label>Категория
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORIES[kind].map((c) => <option key={c}>{c}</option>)}

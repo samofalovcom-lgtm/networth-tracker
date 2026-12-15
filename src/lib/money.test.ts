@@ -51,3 +51,18 @@ it('monthKey uses local date', () => {
 it('toCsv quotes when needed', () => {
   expect(toCsv([['a,b', 1]])).toBe('"a,b",1')
 })
+
+import { groupByBank } from './banks'
+it('groups accounts by bank, with no-bank last', () => {
+  const g = groupByBank(
+    [
+      acc({ id: '1', balance: 100, institution: 'Сбербанк' }),
+      acc({ id: '2', balance: 50, institution: null }),
+      acc({ id: '3', kind: 'liability', balance: 30, institution: 'Сбербанк' }),
+      acc({ id: '4', balance: 10, institution: ' Т-Банк ' }),
+    ],
+    s,
+  )
+  expect(g.map((x) => x.name)).toEqual(['Сбербанк', 'Т-Банк', 'Без банка'])
+  expect(g[0].net).toBe(70)
+})

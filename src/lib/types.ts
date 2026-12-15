@@ -7,6 +7,8 @@ export interface Account {
   category: string
   currency: string
   balance: number
+  /** Bank or other institution; null when not set */
+  institution?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -34,3 +36,10 @@ export const CATEGORIES: Record<Kind, string[]> = {
 export const CURRENCIES = ['RUB', 'USD', 'EUR', 'CNY', 'KZT', 'GBP', 'AED', 'TRY', 'GEL', 'AMD', 'USDT']
 
 export const DEFAULT_SETTINGS: Settings = { base_currency: 'RUB', rates: { USD: 100, EUR: 107, USDT: 100 } }
+
+export const BANK_SUGGESTIONS = [
+  'Сбербанк', 'Т-Банк', 'Альфа-Банк', 'ВТБ', 'Газпромбанк', 'Райффайзенбанк', 'Озон Банк', 'Яндекс Банк',
+  'Совкомбанк', 'МТС Банк', 'Почта Банк', 'Росбанк', 'Банк ДОМ.РФ', 'Открытие', 'Россельхозбанк', 'Финуслуги',
+]
+
+export const NO_BANK = 'Без банка'

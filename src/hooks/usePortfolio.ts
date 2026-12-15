@@ -17,6 +17,7 @@ export function usePortfolio(userId: string) {
   const [status, setStatus] = useState<Status>('loading')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(0)
+  const [hasInstitution, setHasInstitution] = useState(true)
   const dirty = useRef(false)
 
   const reload = useCallback(async () => {
@@ -24,6 +25,7 @@ export function usePortfolio(userId: string) {
       const d = await api.loadAll()
       setAccounts(d.accounts)
       setSnapshots(d.snapshots)
+      setHasInstitution(d.hasInstitution)
       setSettings(d.settings ? { ...d.settings, rates: { ...d.settings.rates } } : DEFAULT_SETTINGS)
       setStatus('ready')
     } catch (e) {
@@ -115,6 +117,11 @@ export function usePortfolio(userId: string) {
     return run(() => api.deleteSnapshot(month))
   }
 
+  const renameInstitution = (from: string | null, to: string | null) => {
+    setAccounts((l) => l.map((a) => ((a.institution ?? null) === from ? { ...a, institution: to } : a)))
+    return run(() => api.renameInstitution(from, to))
+  }
+
   const updateSettings = (s: Settings) => {
     touch()
     setSettings(s)
@@ -122,8 +129,8 @@ export function usePortfolio(userId: string) {
   }
 
   return {
-    accounts, snapshots, settings, totals: t, status, error, saving: saving > 0,
-    addAccount, editAccount, removeAccount, restoreAccount, putSnapshot, removeSnapshot, updateSettings,
+    accounts, snapshots, settings, totals: t, status, error, saving: saving > 0, hasInstitution,
+    addAccount, editAccount, removeAccount, restoreAccount, putSnapshot, removeSnapshot, updateSettings, renameInstitution,
     reload, clearError: () => setError(null),
   }
 }
