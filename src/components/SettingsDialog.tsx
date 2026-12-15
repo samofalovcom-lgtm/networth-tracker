@@ -42,7 +42,7 @@ function SettingsForm({ settings, accounts, onClose, onSave }: Props) {
           {CURRENCIES.filter((c) => c !== 'USDT').map((c) => <option key={c}>{c}</option>)}
         </select>
       </label>
-      <p className="note">{used.length ? `Сколько ${base} стоит одна единица валюты:` : 'Все счета в основной валюте — курсы не нужны.'}</p>
+      <p className="muted small" style={{ margin: "8px 0 0" }}>{used.length ? `Сколько ${base} стоит одна единица валюты:` : 'Все счета в основной валюте — курсы не нужны.'}</p>
       <div className="rates">
         {used.map((c) => (
           <label key={c}>1 {c} =
@@ -50,9 +50,9 @@ function SettingsForm({ settings, accounts, onClose, onSave }: Props) {
           </label>
         ))}
       </div>
-      <div className="btns end">
+      <div className="actions end">
         <button type="button" onClick={onClose}>Отмена</button>
-        <button className="pri">Сохранить</button>
+        <button className="primary">Сохранить</button>
       </div>
     </form>
   )

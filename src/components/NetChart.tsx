@@ -1,95 +1,127 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatMoney, formatShort, monthLabel, snapNet } from '../lib/money'
 import type { Snapshot } from '../lib/types'
 
+type Range = '6' | '12' | 'all'
+const RANGES: [Range, string][] = [['6', '6 мес'], ['12', 'Год'], ['all', 'Всё']]
+
 export function NetChart({ snapshots, currency }: { snapshots: Snapshot[]; currency: string }) {
   const ref = useRef<SVGSVGElement>(null)
-  const [size, setSize] = useState({ w: 600, h: 300 })
+  const [size, setSize] = useState({ w: 600, h: 260 })
   const [hover, setHover] = useState<number | null>(null)
+  const [range, setRange] = useState<Range>('12')
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth || 600, h: el.clientHeight || 300 }))
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth || 600, h: el.clientHeight || 260 }))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
 
-  const data = [...snapshots].sort((a, b) => a.month.localeCompare(b.month)).map((s) => ({ m: s.month, n: snapNet(s) }))
+  const all = [...snapshots].sort((a, b) => a.month.localeCompare(b.month)).map((s) => ({ m: s.month, n: snapNet(s) }))
+  const data = range === 'all' ? all : all.slice(-Number(range) - 1)
   const { w: W, h: H } = size
+  const enough = data.length >= 2
 
-  if (data.length < 2) {
-    return (
-      <>
-        <svg ref={ref} className="chart" role="img" aria-label="График чистого капитала">
-          <text x={W / 2} y={H / 2} textAnchor="middle">График появится, когда наберётся два месяца</text>
-        </svg>
-        <div className="tip">Снимок текущего месяца обновляется сам, когда вы меняете балансы.</div>
-      </>
-    )
-  }
-
-  const pl = 64, pr = 12, pt = 14, pb = 28
-  let lo = Math.min(0, ...data.map((d) => d.n))
-  let hi = Math.max(...data.map((d) => d.n))
-  if (hi === lo) hi = lo + 1
-  const pad = (hi - lo) * 0.08
+  const pl = 72, pr = 12, pt = 12, pb = 28
+  let lo = enough ? Math.min(...data.map((d) => d.n)) : 0
+  let hi = enough ? Math.max(...data.map((d) => d.n)) : 1
+  if (hi === lo) { hi += 1; lo -= 1 }
+  const pad = (hi - lo) * 0.12
   hi += pad
-  if (lo < 0) lo -= pad
-  const X = (i: number) => pl + ((W - pl - pr) * i) / (data.length - 1)
+  lo -= pad
+  const X = (i: number) => pl + ((W - pl - pr) * i) / Math.max(1, data.length - 1)
   const Y = (v: number) => pt + (H - pt - pb) * (1 - (v - lo) / (hi - lo))
   const pts = data.map((d, i) => ({ ...d, x: X(i), y: Y(d.n) }))
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')
-  const base = Y(Math.max(lo, 0))
-  const area = `${line}L${pts[pts.length - 1].x} ${base}L${pts[0].x} ${base}Z`
-  const step = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor((W - pl) / 70))))
+  const area = enough ? `${line}L${pts[pts.length - 1].x} ${H - pb}L${pts[0].x} ${H - pb}Z` : ''
+  const step = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor((W - pl) / 76))))
+  const sel = hover != null && pts[hover] ? pts[hover] : null
   const last = pts[pts.length - 1]
-  const h = hover != null ? pts[hover] : null
+  const growing = enough && last.n >= pts[0].n
+  const stroke = growing ? 'var(--primary)' : 'var(--neg)'
 
-  function move(e: React.PointerEvent<SVGSVGElement>) {
+  function move(e: PointerEvent<SVGSVGElement>) {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left
     let best = 0
     pts.forEach((p, i) => { if (Math.abs(p.x - x) < Math.abs(pts[best].x - x)) best = i })
     setHover(best)
   }
+  function key(e: KeyboardEvent<SVGSVGElement>) {
+    if (!pts.length) return
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      const cur = hover ?? pts.length - 1
+      setHover(Math.min(pts.length - 1, Math.max(0, cur + (e.key === 'ArrowRight' ? 1 : -1))))
+    }
+    if (e.key === 'Home') setHover(0)
+    if (e.key === 'End') setHover(pts.length - 1)
+  }
 
   return (
-    <>
-      <svg ref={ref} className="chart" role="img" aria-label="График чистого капитала по месяцам" onPointerMove={move} onPointerLeave={() => setHover(null)}>
+    <div className="chart-wrap">
+      <div className="card-head">
+        <div>
+          <h2>Динамика капитала</h2>
+          <p className="muted small">{enough ? `${monthLabel(data[0].m)} — ${monthLabel(last.m)}` : 'Нужно минимум два месяца данных'}</p>
+        </div>
+        <div className="seg" aria-label="Период графика">
+          {RANGES.map(([r, label]) => (
+            <button key={r} type="button" aria-pressed={range === r} onClick={() => { setRange(r); setHover(null) }}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <svg
+        ref={ref}
+        className="chart"
+        role="img"
+        tabIndex={enough ? 0 : -1}
+        aria-label={enough ? `График чистого капитала. Стрелки влево и вправо — переход по месяцам. Сейчас ${formatMoney(last.n, currency)}` : 'График чистого капитала: пока недостаточно данных'}
+        onPointerMove={enough ? move : undefined}
+        onPointerLeave={() => setHover(null)}
+        onKeyDown={key}
+        onBlur={() => setHover(null)}
+      >
         <defs>
-          <linearGradient id="gf" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#8fd3ff" stopOpacity=".35" />
-            <stop offset="1" stopColor="#8fd3ff" stopOpacity="0" />
+          <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={growing ? '#3B82F6' : '#F87171'} stopOpacity=".32" />
+            <stop offset="1" stopColor={growing ? '#3B82F6' : '#F87171'} stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0, 1, 2, 3].map((k) => {
           const v = lo + ((hi - lo) * k) / 3
           return (
             <g key={k}>
-              <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--line)" />
-              <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{formatShort(v)}</text>
+              <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="rgba(255,255,255,.06)" />
+              {enough && <text x={pl - 10} y={Y(v) + 4} textAnchor="end">{formatShort(v)}</text>}
             </g>
           )
         })}
-        {lo < 0 && <line x1={pl} x2={W - pr} y1={Y(0)} y2={Y(0)} stroke="var(--pink)" strokeDasharray="4 4" />}
+        {!enough && <text x={W / 2} y={H / 2} textAnchor="middle">График появится, когда наберётся два месяца</text>}
+        {enough && lo < 0 && hi > 0 && <line x1={pl} x2={W - pr} y1={Y(0)} y2={Y(0)} stroke="var(--neg)" strokeDasharray="4 4" opacity=".6" />}
         {pts.map((p, i) =>
           (i % step === 0 && pts.length - 1 - i >= step * 0.6) || i === pts.length - 1 ? (
             <text key={p.m} x={p.x} y={H - 8} textAnchor={i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}>{monthLabel(p.m)}</text>
           ) : null,
         )}
-        <path d={area} fill="url(#gf)" />
-        <path d={line} fill="none" stroke="var(--sky)" strokeWidth="2.5" strokeLinejoin="round" />
-        <circle cx={last.x} cy={last.y} r="5" fill="var(--pink)" />
-        {h && (
+        {enough && (
+          <>
+            <path d={area} fill="url(#area)" />
+            <path d={line} fill="none" stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            {!sel && <circle cx={last.x} cy={last.y} r="5" fill={stroke} stroke="var(--bg)" strokeWidth="2" />}
+          </>
+        )}
+        {sel && (
           <g>
-            <line x1={h.x} x2={h.x} y1={pt} y2={H - pb} stroke="var(--mute)" strokeDasharray="3 3" />
-            <circle cx={h.x} cy={h.y} r="5" fill="#fff" />
+            <line x1={sel.x} x2={sel.x} y1={pt} y2={H - pb} stroke="rgba(255,255,255,.25)" strokeDasharray="3 3" />
+            <circle cx={sel.x} cy={sel.y} r="6" fill="#fff" stroke={stroke} strokeWidth="3" />
           </g>
         )}
       </svg>
-      <div className="tip">
-        {h ? <>{monthLabel(h.m)}: <b>{formatMoney(h.n, currency)}</b></> : 'Снимок текущего месяца обновляется сам, когда вы меняете балансы.'}
+      <div className="chart-tip" aria-live="polite">
+        {sel ? <>{monthLabel(sel.m)}: <b>{formatMoney(sel.n, currency)}</b></> : enough ? 'Наведите на график или выберите его и листайте стрелками' : 'Снимок текущего месяца сохраняется автоматически при изменении балансов'}
       </div>
-    </>
+    </div>
   )
 }

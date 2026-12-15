@@ -8,11 +8,14 @@ export function Toast({ msg, onDone }: { msg: ToastMsg | null; onDone: () => voi
     const t = setTimeout(onDone, 6000)
     return () => clearTimeout(t)
   }, [msg, onDone])
-  if (!msg) return null
   return (
-    <div className="toast" role="status">
-      <span>{msg.text}</span>
-      {msg.undo && <button onClick={() => { msg.undo!(); onDone() }}>Вернуть</button>}
+    <div role="status" aria-live="polite">
+      {msg && (
+        <div className="toast">
+          <span>{msg.text}</span>
+          {msg.undo && <button onClick={() => { msg.undo!(); onDone() }}>Отменить</button>}
+        </div>
+      )}
     </div>
   )
 }

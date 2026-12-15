@@ -6,6 +6,7 @@ import { Dialog } from './Dialog'
 interface Props {
   open: boolean
   account: Account | null
+  initialKind?: Kind
   baseCurrency: string
   onClose: () => void
   onSave: (a: Omit<Account, 'id'>) => void
@@ -13,16 +14,16 @@ interface Props {
 
 export function AccountDialog(p: Props) {
   return (
-    <Dialog open={p.open} onClose={p.onClose} title={p.account ? 'Изменить счёт' : 'Новый счёт'}>
-      <AccountForm key={p.account?.id ?? 'new'} {...p} />
+    <Dialog open={p.open} onClose={p.onClose} title={p.account ? 'Изменить счёт' : p.initialKind === 'liability' ? 'Новый долг' : 'Новый счёт'}>
+      <AccountForm key={p.account?.id ?? 'new-' + p.initialKind} {...p} />
     </Dialog>
   )
 }
 
-function AccountForm({ account, baseCurrency, onClose, onSave }: Props) {
-  const [kind, setKind] = useState<Kind>(account?.kind ?? 'asset')
+function AccountForm({ account, initialKind, baseCurrency, onClose, onSave }: Props) {
+  const [kind, setKind] = useState<Kind>(account?.kind ?? initialKind ?? 'asset')
   const [name, setName] = useState(account?.name ?? '')
-  const [category, setCategory] = useState(account?.category ?? CATEGORIES.asset[0])
+  const [category, setCategory] = useState(account?.category ?? CATEGORIES[account?.kind ?? initialKind ?? 'asset'][0])
   const [balance, setBalance] = useState(account ? String(account.balance) : '')
   const [currency, setCurrency] = useState(account?.currency ?? baseCurrency)
   const [err, setErr] = useState('')
@@ -42,7 +43,7 @@ function AccountForm({ account, baseCurrency, onClose, onSave }: Props) {
 
   return (
     <form onSubmit={submit}>
-      <div className="seg">
+      <div className="seg full" aria-label="Тип счёта">
         <button type="button" aria-pressed={kind === 'asset'} onClick={() => switchKind('asset')}>Актив</button>
         <button type="button" aria-pressed={kind === 'liability'} onClick={() => switchKind('liability')}>Долг</button>
       </div>
@@ -60,10 +61,10 @@ function AccountForm({ account, baseCurrency, onClose, onSave }: Props) {
           </select>
         </label>
       </div>
-      {err && <p className="warn">{err}</p>}
-      <div className="btns end">
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="actions end">
         <button type="button" onClick={onClose}>Отмена</button>
-        <button className="pri">Сохранить</button>
+        <button className="primary">Сохранить</button>
       </div>
     </form>
   )

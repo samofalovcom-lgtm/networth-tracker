@@ -32,16 +32,16 @@ function PastForm({ currency, onClose, onSave }: Props) {
 
   return (
     <form onSubmit={submit}>
-      <p className="note">Внесите итоги прошлых месяцев в {currency}, чтобы график начинался раньше.</p>
+      <p className="muted small" style={{ margin: "8px 0 0" }}>Внесите итоги прошлых месяцев в {currency}, чтобы график начинался раньше.</p>
       <label>Месяц<input type="month" required max={monthKey().slice(0, 7)} value={month} onChange={(e) => setMonth(e.target.value)} /></label>
       <div className="two">
         <label>Активы<input inputMode="decimal" required value={assets} onChange={(e) => setAssets(e.target.value)} /></label>
         <label>Долги<input inputMode="decimal" value={liab} onChange={(e) => setLiab(e.target.value)} /></label>
       </div>
-      {err && <p className="warn">{err}</p>}
-      <div className="btns end">
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="actions end">
         <button type="button" onClick={onClose}>Отмена</button>
-        <button className="pri">Сохранить</button>
+        <button className="primary">Сохранить</button>
       </div>
     </form>
   )
