@@ -81,3 +81,10 @@ create policy "snapshots: owner deletes" on public.snapshots for delete to authe
 create policy "settings: owner reads"   on public.user_settings for select to authenticated using ((select auth.uid()) = user_id);
 create policy "settings: owner inserts" on public.user_settings for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "settings: owner updates" on public.user_settings for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+-- Newer Supabase projects do not expose new tables to the Data API by default:
+-- give signed-in users table access (RLS above still limits them to their own rows).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.accounts      to authenticated;
+grant select, insert, update, delete on public.snapshots     to authenticated;
+grant select, insert, update        on public.user_settings to authenticated;
