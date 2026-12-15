@@ -85,15 +85,15 @@ export function NetChart({ snapshots, currency }: { snapshots: Snapshot[]; curre
       >
         <defs>
           <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={growing ? '#3B82F6' : '#F87171'} stopOpacity=".32" />
-            <stop offset="1" stopColor={growing ? '#3B82F6' : '#F87171'} stopOpacity="0" />
+            <stop offset="0" stopColor={growing ? '#2563EB' : '#DC2626'} stopOpacity=".18" />
+            <stop offset="1" stopColor={growing ? '#2563EB' : '#DC2626'} stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0, 1, 2, 3].map((k) => {
           const v = lo + ((hi - lo) * k) / 3
           return (
             <g key={k}>
-              <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="rgba(255,255,255,.06)" />
+              <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="#E2E8F0" />
               {enough && <text x={pl - 10} y={Y(v) + 4} textAnchor="end">{formatShort(v)}</text>}
             </g>
           )
@@ -109,13 +109,13 @@ export function NetChart({ snapshots, currency }: { snapshots: Snapshot[]; curre
           <>
             <path d={area} fill="url(#area)" />
             <path d={line} fill="none" stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-            {!sel && <circle cx={last.x} cy={last.y} r="5" fill={stroke} stroke="var(--bg)" strokeWidth="2" />}
+            {!sel && <circle cx={last.x} cy={last.y} r="5" fill={stroke} stroke="var(--card-solid)" strokeWidth="2" />}
           </>
         )}
         {sel && (
           <g>
-            <line x1={sel.x} x2={sel.x} y1={pt} y2={H - pb} stroke="rgba(255,255,255,.25)" strokeDasharray="3 3" />
-            <circle cx={sel.x} cy={sel.y} r="6" fill="#fff" stroke={stroke} strokeWidth="3" />
+            <line x1={sel.x} x2={sel.x} y1={pt} y2={H - pb} stroke="#94A3B8" strokeDasharray="3 3" />
+            <circle cx={sel.x} cy={sel.y} r="6" fill="var(--card-solid)" stroke={stroke} strokeWidth="3" />
           </g>
         )}
       </svg>
