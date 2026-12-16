@@ -428,3 +428,15 @@ button.cat-name:hover b { color: var(--primary) }
   .acc-body { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
   .acc-meta { margin-top: 0 }
 }
+/* Dense rows on desktop: conversion sits left of the amount, one line per place */
+@media (min-width: 561px) {
+  .acc { padding: 3px 8px }
+  .acc-amount { display: flex; align-items: center; gap: 12px }
+  .acc-amount .acc-conv { order: -1; padding-right: 0; min-width: 8em; text-align: right }
+  .amount { width: 9.5em }
+  .amount input { min-height: 28px }
+  .acc-actions button.icon-btn { width: 28px; min-height: 28px }
+  .acc-group-head { padding-bottom: 6px }
+  .acc-groups { gap: 18px }
+}
+@media (min-width: 561px) and (pointer: coarse) { .amount input { min-height: 36px } }
