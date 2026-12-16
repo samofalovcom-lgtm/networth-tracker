@@ -136,9 +136,9 @@ export function BankPage({
         </section>
       ) : (
         <>
-          <div className="card stat span-4"><div className="stat-top"><span>Итого в банке</span></div><div className={`stat-val ${g.net < 0 ? 'neg' : ''}`}>{formatMoney(g.net, base)}</div><div className="stat-sub">{netTotal > 0 && g.net > 0 ? `${Math.round((g.net / netTotal) * 100)}% капитала` : ' '}</div></div>
-          <div className="card stat span-4"><div className="stat-top"><span>Активы</span><span className="stat-ic"><Icon name="wallet" size={16} /></span></div><div className="stat-val">{formatMoney(g.assets, base)}</div><div className="stat-sub">{plural(assets.length)}</div></div>
-          <div className="card stat span-4"><div className="stat-top"><span>Долги</span><span className="stat-ic neg"><Icon name="card" size={16} /></span></div><div className={`stat-val ${g.liabilities ? 'neg' : ''}`}>{formatMoney(g.liabilities, base)}</div><div className="stat-sub">{plural(debts.length)}</div></div>
+          <div className="card stat span-third"><div className="stat-top"><span>Итого в банке</span></div><div className={`stat-val ${g.net < 0 ? 'neg' : ''}`}>{formatMoney(g.net, base)}</div><div className="stat-sub">{netTotal > 0 && g.net > 0 ? `${Math.round((g.net / netTotal) * 100)}% капитала` : ' '}</div></div>
+          <div className="card stat span-third"><div className="stat-top"><span>Активы</span><span className="stat-ic"><Icon name="wallet" size={16} /></span></div><div className="stat-val">{formatMoney(g.assets, base)}</div><div className="stat-sub">{plural(assets.length)}</div></div>
+          <div className="card stat span-third"><div className="stat-top"><span>Долги</span><span className="stat-ic neg"><Icon name="card" size={16} /></span></div><div className={`stat-val ${g.liabilities ? 'neg' : ''}`}>{formatMoney(g.liabilities, base)}</div><div className="stat-sub">{plural(debts.length)}</div></div>
 
           {assets.length > 0 && (
             <section className="card span-12" aria-labelledby="ba-h">

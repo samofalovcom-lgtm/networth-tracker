@@ -197,12 +197,12 @@ export function Dashboard({ session }: { session: Session }) {
           </div>
           <div className="split">
             <div className="split-bar" role="img" aria-label={`Активы ${formatMoney(assets, base)}, долги ${formatMoney(liabilities, base)}`}>
-              <i style={{ width: `${sumSplit ? (assets / sumSplit) * 100 : 50}%`, background: 'var(--primary)' }} />
-              <i style={{ width: `${sumSplit ? (liabilities / sumSplit) * 100 : 50}%`, background: 'var(--neg)' }} />
+              <i className="seg-a" style={{ width: `${sumSplit ? (assets / sumSplit) * 100 : 50}%` }} />
+              <i className="seg-l" style={{ width: `${sumSplit ? (liabilities / sumSplit) * 100 : 50}%` }} />
             </div>
             <div className="split-legend">
-              <span><span className="dot" style={{ background: 'var(--primary)' }} />Активы <b className="num">{formatMoney(assets, base)}</b></span>
-              <span><span className="dot" style={{ background: 'var(--neg)' }} />Долги <b className="num">{formatMoney(liabilities, base)}</b></span>
+              <span><span className="dot seg-a" />Активы <b className="num">{formatMoney(assets, base)}</b></span>
+              <span><span className="dot seg-l" />Долги <b className="num">{formatMoney(liabilities, base)}</b></span>
             </div>
           </div>
         </div>

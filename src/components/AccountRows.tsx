@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatMoney, parseAmount, rateFor } from '../lib/money'
-import { categoryColor } from '../lib/palette'
+import { categoryColor, inkOn } from '../lib/palette'
 import type { Account, Settings } from '../lib/types'
 import { Icon } from './Icon'
 
@@ -53,7 +53,7 @@ export function AccountRows({ list, settings, showBank, ...h }: { list: Account[
         const meta = [a.category, showBank && a.institution ? a.institution : null].filter(Boolean).join(' · ')
         return (
           <div className="acc" key={a.id}>
-            <div className="avatar" style={{ background: categoryColor(a.kind, a.category) }} aria-hidden="true">{a.name.trim().charAt(0).toUpperCase()}</div>
+            <div className="avatar" style={{ background: categoryColor(a.kind, a.category), color: inkOn(categoryColor(a.kind, a.category)) }} aria-hidden="true">{a.name.trim().charAt(0).toUpperCase()}</div>
             <div className="acc-body">
               <div className="acc-name">{a.name}</div>
               <div className="acc-meta">

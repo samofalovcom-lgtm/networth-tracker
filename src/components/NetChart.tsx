@@ -85,8 +85,8 @@ export function NetChart({ snapshots, currency }: { snapshots: Snapshot[]; curre
       >
         <defs>
           <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={growing ? '#2563EB' : '#DC2626'} stopOpacity=".18" />
-            <stop offset="1" stopColor={growing ? '#2563EB' : '#DC2626'} stopOpacity="0" />
+            <stop offset="0" stopColor={growing ? '#635BFF' : '#DF1B41'} stopOpacity=".22" />
+            <stop offset="1" stopColor={growing ? '#635BFF' : '#DF1B41'} stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0, 1, 2, 3].map((k) => {
