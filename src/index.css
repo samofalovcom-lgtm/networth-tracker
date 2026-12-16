@@ -311,3 +311,26 @@ a.brand { color: var(--fg); text-decoration: none }
 }
 .legend li > span:first-child { display: flex; align-items: center; min-width: 0 }
 .legend .dot { flex: none }
+
+/* Currencies */
+.cur-switch button { min-width: 40px; font-family: var(--mono); font-size: 15px; font-weight: 600 }
+.cur-badge { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--muted); color: var(--fg-soft); font-weight: 700; font-family: var(--mono); font-size: 16px }
+.cur-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4) }
+.cur-tile { display: grid; gap: 6px; align-content: start; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card-solid) }
+.cur-top { display: flex; align-items: center; gap: var(--space-3); font-weight: 500 }
+.cur-amount { font-size: 22px; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere }
+.cur-sub .link.neg { color: var(--neg) }
+.rate-list { display: grid; margin-top: var(--space-3) }
+.rate-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 11em); grid-template-areas: "b l i" "b l v"; column-gap: var(--space-3); row-gap: 2px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border) }
+.rate-row .cur-badge { grid-area: b }
+.rate-label { grid-area: l; margin: 0; display: grid; gap: 0 }
+.rate-input { grid-area: i }
+.rate-input input { border-color: var(--border-strong); background: var(--card-solid) }
+.rate-inv { grid-area: v; text-align: right; font-family: var(--mono); font-size: 12px }
+label.check { display: flex; gap: var(--space-3); align-items: flex-start; font-weight: 400; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--primary-soft); color: var(--fg) }
+label.check input { width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; flex: none; accent-color: var(--primary) }
+@media (max-width: 560px) {
+  .topbar .status { font-size: 0; gap: 0; padding: 6px } .topbar .status::before { margin: 0 }
+  .cur-switch button { min-width: 36px; padding: 6px 8px }
+}
+@media (max-width: 440px) { .topbar .brand span:not(.brand-mark) { display: none } .topbar .user { gap: 6px } }

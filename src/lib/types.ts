@@ -33,7 +33,20 @@ export const CATEGORIES: Record<Kind, string[]> = {
   liability: ['Ипотека', 'Потребкредит', 'Кредитная карта', 'Автокредит', 'Долги людям', 'Прочее'],
 }
 
-export const CURRENCIES = ['RUB', 'USD', 'EUR', 'CNY', 'KZT', 'GBP', 'AED', 'TRY', 'GEL', 'AMD', 'USDT']
+export const CURRENCIES = ['RUB', 'USD', 'EUR', 'BTC', 'USDT', 'CNY', 'KZT', 'GBP', 'AED', 'TRY', 'GEL', 'AMD']
+
+/** Currencies the whole app can be shown in with one click. */
+export const DISPLAY_CURRENCIES = ['RUB', 'USD', 'EUR'] as const
+
+/** Currencies always offered in the rates dialog. */
+export const MAIN_CURRENCIES = ['RUB', 'USD', 'EUR', 'BTC']
+
+export const CURRENCY_NAMES: Record<string, string> = {
+  RUB: 'Рубли', USD: 'Доллары', EUR: 'Евро', BTC: 'Биткоин', USDT: 'USDT', CNY: 'Юани', KZT: 'Тенге',
+  GBP: 'Фунты', AED: 'Дирхамы', TRY: 'Лиры', GEL: 'Лари', AMD: 'Драмы',
+}
+
+export const CURRENCY_SYMBOLS: Record<string, string> = { RUB: '₽', USD: '$', EUR: '€', BTC: '₿', USDT: '₮', CNY: '¥', KZT: '₸', GBP: '£', TRY: '₺', GEL: '₾', AMD: '֏' }
 
 export const DEFAULT_SETTINGS: Settings = { base_currency: 'RUB', rates: { USD: 100, EUR: 107, USDT: 100 } }
 

@@ -36,7 +36,7 @@ export function Accounts(p: Props) {
           <p className="muted small">Меняйте баланс прямо в строке — итоги пересчитаются сами</p>
         </div>
         <div className="actions">
-          <button className="ghost" onClick={p.onSettings}><Icon name="exchange" /><span className="label-hide">Валюта и курсы</span></button>
+          <button className="ghost" onClick={p.onSettings}><Icon name="exchange" /><span className="label-hide">Курсы валют</span></button>
           <button className="primary" onClick={() => p.onAdd(tab)}><Icon name="plus" />Добавить</button>
         </div>
       </div>

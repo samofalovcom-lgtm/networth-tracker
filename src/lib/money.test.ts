@@ -66,3 +66,34 @@ it('groups accounts by bank, with no-bank last', () => {
   expect(g.map((x) => x.name)).toEqual(['Сбербанк', 'Т-Банк', 'Без банка'])
   expect(g[0].net).toBe(70)
 })
+
+import { byCurrency, convert, rebase, snapInBase } from './money'
+describe('currencies', () => {
+  const st: Settings = { base_currency: 'RUB', rates: { USD: 100, EUR: 110, BTC: 9_000_000 } }
+  it('converts between any two currencies', () => {
+    expect(convert(10, 'USD', 'RUB', st)).toBe(1000)
+    expect(convert(1100, 'RUB', 'EUR', st)).toBe(10)
+    expect(convert(1, 'BTC', 'USD', st)).toBe(90_000)
+    expect(convert(1, 'GBP', 'RUB', st)).toBeUndefined()
+  })
+  it('rebases rates to another currency and back', () => {
+    const usd = rebase(st, 'USD')!
+    expect(usd.base_currency).toBe('USD')
+    expect(usd.rates.RUB).toBeCloseTo(0.01)
+    expect(usd.rates.EUR).toBeCloseTo(1.1)
+    expect(usd.rates.BTC).toBeCloseTo(90_000)
+    expect(usd.rates.USD).toBeUndefined()
+    const back = rebase(usd, 'RUB')!
+    expect(back.rates.USD).toBeCloseTo(100)
+    expect(rebase(st, 'GBP')).toBeNull()
+  })
+  it('shows old snapshots in the current base', () => {
+    const s2 = snapInBase({ month: '2026-01-01', assets: 1000, liabilities: 100, currency: 'USD', is_manual: false }, st)
+    expect(s2.assets).toBe(100_000)
+    expect(s2.currency).toBe('RUB')
+  })
+  it('sums holdings per currency', () => {
+    const h = byCurrency([acc({ balance: 500, currency: 'USD' }), acc({ balance: 100, currency: 'USD', kind: 'liability' }), acc({ balance: 1000 })], st)
+    expect(h[0]).toMatchObject({ currency: 'USD', net: 400, netBase: 40_000, accounts: 2 })
+  })
+})

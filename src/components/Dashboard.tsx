@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { usePortfolio } from '../hooks/usePortfolio'
 import { hrefFor, useRoute } from '../hooks/useRoute'
-import { changeSince, formatMoney, formatSigned, monthKey, toCsv } from '../lib/money'
+import { changeSince, formatMoney, formatSigned, monthKey, rebase, snapInBase, toCsv } from '../lib/money'
 import { supabase } from '../lib/supabase'
 import type { Account, Kind, Snapshot } from '../lib/types'
 import { AccountDialog } from './AccountDialog'
@@ -18,6 +18,8 @@ import { NetChart } from './NetChart'
 import { PastMonthDialog } from './PastMonthDialog'
 import { SettingsDialog } from './SettingsDialog'
 import { Toast, type ToastMsg } from './Toast'
+import { CurrencySwitch } from './CurrencySwitch'
+import { Currencies } from './Currencies'
 
 const DEMO: Omit<Account, 'id'>[] = [
   { name: 'Зарплатная карта', kind: 'asset', category: 'Наличные и карты', currency: 'RUB', balance: 185000, institution: 'Т-Банк' },
@@ -65,8 +67,9 @@ export function Dashboard({ session }: { session: Session }) {
   const now = monthKey()
   const yearAgo = new Date()
   yearAgo.setFullYear(yearAgo.getFullYear() - 1)
-  const dMonth = changeSince(p.snapshots, p.totals.net, { before: now })
-  const dYear = changeSince(p.snapshots, p.totals.net, { onOrBefore: monthKey(yearAgo) })
+  const snaps = p.snapshots.map((s) => snapInBase(s, p.settings))
+  const dMonth = changeSince(snaps, p.totals.net, { before: now })
+  const dYear = changeSince(snaps, p.totals.net, { onOrBefore: monthKey(yearAgo) })
   const { assets, liabilities, net } = p.totals
   const debtRatio = assets > 0 ? Math.round((liabilities / assets) * 100) : 0
   const sumSplit = assets + liabilities
@@ -105,6 +108,17 @@ export function Dashboard({ session }: { session: Session }) {
   }
 
   const logout = () => supabase.auth.signOut()
+  function switchCurrency(c: string) {
+    if (c === base) return
+    const next = rebase(p.settings, c)
+    if (!next) {
+      setSetOpen(true)
+      show(`Сначала задайте курс ${c}`)
+      return
+    }
+    p.updateSettings(next)
+    show(`Все суммы теперь в ${c}`)
+  }
   const groups = groupByBank(p.accounts, p.settings)
   const statusChip = p.status === 'ready' && <span className={`status ${p.saving ? 'busy' : ''}`} role="status">{p.saving ? 'Сохранение…' : 'Сохранено'}</span>
   const rowHandlers = {
@@ -124,6 +138,7 @@ export function Dashboard({ session }: { session: Session }) {
             <a className="brand mobile-only" href="#"><span className="brand-mark"><Icon name="logo" /></span><span>Учёт капитала</span></a>
             <span className="desktop-only" />
             <div className="user">
+              {p.status === 'ready' && <CurrencySwitch base={base} canUse={(c) => !!rebase(p.settings, c)} onPick={switchCurrency} />}
               {statusChip}
               <button className="ghost mobile-only" onClick={logout} aria-label="Выйти"><Icon name="logout" /></button>
             </div>
@@ -191,7 +206,7 @@ export function Dashboard({ session }: { session: Session }) {
             </div>
           </div>
         </div>
-        <NetChart snapshots={p.snapshots} currency={base} />
+        <NetChart snapshots={snaps} currency={base} />
       </div>
     </section>
   )
@@ -284,12 +299,12 @@ export function Dashboard({ session }: { session: Session }) {
       page = (
         <>
           <div className="page-head span-12"><div><h1>История</h1><p className="muted">Как менялся капитал по месяцам</p></div></div>
-          <section className="card span-12"><NetChart snapshots={p.snapshots} currency={base} /></section>
+          <section className="card span-12"><NetChart snapshots={snaps} currency={base} /></section>
           <History
-            snapshots={p.snapshots}
+            snapshots={snaps}
             onAddPast={() => setPastOpen(true)}
             onCopyCsv={copyCsv}
-            onDelete={(s: Snapshot) => { p.removeSnapshot(s.month); show('Месяц удалён из истории', () => p.putSnapshot(s)) }}
+            onDelete={(s: Snapshot) => { const orig = p.snapshots.find((x) => x.month === s.month) ?? s; p.removeSnapshot(s.month); show('Месяц удалён из истории', () => p.putSnapshot(orig)) }}
           />
         </>
       )
@@ -301,6 +316,7 @@ export function Dashboard({ session }: { session: Session }) {
           {stats}
           {p.accounts.length ? banksSummary : accountsCard(false)}
           <Allocation byCategory={p.totals.byCategory} assets={assets} liabilities={liabilities} />
+          <Currencies accounts={p.accounts} settings={p.settings} assetsTotal={assets} onRates={() => setSetOpen(true)} />
         </>
       )
   }
@@ -317,6 +333,7 @@ export function Dashboard({ session }: { session: Session }) {
         banks={groups.map((g) => g.key).filter((k): k is string => !!k)}
         showBank={p.hasInstitution}
         baseCurrency={base}
+        settings={p.settings}
         onClose={() => setAccDlg((d) => ({ ...d, open: false, account: null, bank: undefined }))}
         onSave={(a) => {
           if (accDlg.account) p.editAccount(accDlg.account.id, a)

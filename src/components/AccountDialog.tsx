@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { parseAmount } from '../lib/money'
-import { BANK_SUGGESTIONS, CATEGORIES, CURRENCIES, type Account, type Kind } from '../lib/types'
+import { convert, decimalsFor, formatMoney, parseAmount } from '../lib/money'
+import { BANK_SUGGESTIONS, CATEGORIES, CURRENCIES, type Account, type Kind, type Settings } from '../lib/types'
 import { Dialog } from './Dialog'
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
   banks: string[]
   showBank: boolean
   baseCurrency: string
+  settings: Settings
   onClose: () => void
   onSave: (a: Omit<Account, 'id'>) => void
 }
@@ -23,7 +24,8 @@ export function AccountDialog(p: Props) {
   )
 }
 
-function AccountForm({ account, initialKind, initialBank, banks, showBank, baseCurrency, onClose, onSave }: Props) {
+function AccountForm({ account, initialKind, initialBank, banks, showBank, baseCurrency, settings, onClose, onSave }: Props) {
+  const [reconvert, setReconvert] = useState(true)
   const [bank, setBank] = useState(account ? account.institution ?? '' : initialBank ?? '')
   const [kind, setKind] = useState<Kind>(account?.kind ?? initialKind ?? 'asset')
   const [name, setName] = useState(account?.name ?? '')
@@ -32,6 +34,11 @@ function AccountForm({ account, initialKind, initialBank, banks, showBank, baseC
   const [currency, setCurrency] = useState(account?.currency ?? baseCurrency)
   const [err, setErr] = useState('')
 
+  const currencyChanged = !!account && currency !== account.currency
+  const raw = parseAmount(balance)
+  const conv = currencyChanged && !Number.isNaN(raw) ? convert(raw, account!.currency, currency, settings) : undefined
+  const converted = conv == null ? undefined : Number(conv.toFixed(decimalsFor(currency)))
+
   const switchKind = (k: Kind) => {
     setKind(k)
     if (!CATEGORIES[k].includes(category)) setCategory(CATEGORIES[k][0])
@@ -39,9 +46,10 @@ function AccountForm({ account, initialKind, initialBank, banks, showBank, baseC
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const b = parseAmount(balance)
+    let b = parseAmount(balance)
     if (Number.isNaN(b)) return setErr('Введите сумму числом, например 125 000 или 99,50')
     if (!name.trim()) return setErr('Введите название')
+    if (account && currencyChanged && reconvert && converted != null) b = converted
     onSave({ name: name.trim(), kind, category, currency, balance: b, ...(showBank ? { institution: bank.trim() || null } : {}) })
   }
 
@@ -73,6 +81,16 @@ function AccountForm({ account, initialKind, initialBank, banks, showBank, baseC
           </select>
         </label>
       </div>
+      {currencyChanged && (
+        <label className="check">
+          <input type="checkbox" checked={reconvert && converted != null} disabled={converted == null} onChange={(e) => setReconvert(e.target.checked)} />
+          <span>
+            {converted != null
+              ? <>Пересчитать баланс по курсу: <b className="num">{formatMoney(raw, account!.currency)}</b> → <b className="num">{formatMoney(converted, currency)}</b></>
+              : `Нет курса для пересчёта ${account!.currency} → ${currency}: задайте его в «Курсы валют» или введите баланс вручную`}
+          </span>
+        </label>
+      )}
       {err && <p className="error" role="alert">{err}</p>}
       <div className="actions end">
         <button type="button" onClick={onClose}>Отмена</button>
