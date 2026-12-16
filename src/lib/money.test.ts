@@ -52,9 +52,11 @@ it('toCsv quotes when needed', () => {
   expect(toCsv([['a,b', 1]])).toBe('"a,b",1')
 })
 
-import { groupByBank } from './banks'
-it('groups accounts by bank, with no-bank last', () => {
-  const g = groupByBank(
+import { groupAccounts, groupByPlace } from './groups'
+import { cleanTags, guessPlaceType, normalizeCatalog, tagCounts } from './catalog'
+import { DEFAULT_CATALOG } from './types'
+it('groups accounts by place, with no place last', () => {
+  const g = groupByPlace(
     [
       acc({ id: '1', balance: 100, institution: 'Сбербанк' }),
       acc({ id: '2', balance: 50, institution: null }),
@@ -63,8 +65,38 @@ it('groups accounts by bank, with no-bank last', () => {
     ],
     s,
   )
-  expect(g.map((x) => x.name)).toEqual(['Сбербанк', 'Т-Банк', 'Без банка'])
+  expect(g.map((x) => x.name)).toEqual(['Сбербанк', 'Т-Банк', 'Без места'])
   expect(g[0].net).toBe(70)
+})
+
+it('groups by tags: an account is in every tag it has, untagged last', () => {
+  const g = groupAccounts([acc({ id: '1', balance: 10, tags: ['a', 'b'] }), acc({ id: '2', balance: 5, tags: ['b'] }), acc({ id: '3', balance: 1 })], s, (a) => a.tags ?? [], 'Без тегов')
+  expect(g.map((x) => [x.name, x.assets])).toEqual([['b', 15], ['a', 10], ['Без тегов', 1]])
+})
+
+describe('catalog', () => {
+  it('fills in defaults and whatever accounts already use', () => {
+    const c = normalizeCatalog(null, [acc({ category: 'Золото', institution: 'Binance' }), acc({ institution: 'Сбербанк' }), acc({ institution: 'Тётя Маша' })])
+    expect(c.categories.some((x) => x.name === 'Золото' && x.kind === 'asset')).toBe(true)
+    expect(c.places).toEqual([{ name: 'Binance', type: 'Криптобиржа' }, { name: 'Сбербанк', type: 'Банк' }, { name: 'Тётя Маша', type: null }])
+  })
+  it('keeps stored lists and adds types places refer to', () => {
+    const c = normalizeCatalog({ categories: [], placeTypes: [], places: [{ name: 'Сейф', type: 'Дом' }] }, [])
+    expect(c.categories).toEqual([])
+    expect(c.placeTypes.map((t) => t.name)).toEqual(['Дом'])
+  })
+  it('guesses place types', () => {
+    const t = DEFAULT_CATALOG.placeTypes
+    expect(guessPlaceType('Т-Инвестиции', t)).toBe('Брокер')
+    expect(guessPlaceType('Bybit', t)).toBe('Криптобиржа')
+    expect(guessPlaceType('Сейф дома', t)).toBe('Наличные')
+    expect(guessPlaceType('Озон Банк', t)).toBe('Банк')
+    expect(guessPlaceType('Вася', t)).toBeNull()
+  })
+  it('cleans and counts tags', () => {
+    expect(cleanTags([' #подушка ', 'подушка', '', 'на  квартиру'])).toEqual(['подушка', 'на квартиру'])
+    expect(tagCounts([acc({ tags: ['x', 'y'] }), acc({ tags: ['y'] })])).toEqual([{ tag: 'y', count: 2 }, { tag: 'x', count: 1 }])
+  })
 })
 
 import { byCurrency, convert, rebase, snapInBase } from './money'

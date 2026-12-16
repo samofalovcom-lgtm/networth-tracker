@@ -3,25 +3,37 @@ import { useEffect, useState } from 'react'
 export type Route =
   | { page: 'overview' }
   | { page: 'accounts' }
-  | { page: 'banks' }
-  | { page: 'bank'; name: string }
+  | { page: 'places'; type?: string | null }
+  | { page: 'place'; name: string }
+  | { page: 'categories' }
   | { page: 'history' }
+
+const decode = (s: string) => {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, '')
-  if (h.startsWith('banks/')) {
-    try {
-      return { page: 'bank', name: decodeURIComponent(h.slice(6)) }
-    } catch {
-      return { page: 'banks' }
-    }
-  }
-  if (h === 'accounts' || h === 'banks' || h === 'history') return { page: h }
+  // "banks" is the old name of "places": keep old links working.
+  const m = /^(?:places|banks)\/(.*)$/.exec(h)
+  if (m) return { page: 'place', name: decode(m[1]) }
+  const q = /^(?:places|banks)(?:\?type=(.*))?$/.exec(h)
+  if (q) return { page: 'places', type: q[1] == null ? null : decode(q[1]) }
+  if (h === 'accounts' || h === 'categories' || h === 'history') return { page: h }
   return { page: 'overview' }
 }
 
 export function hrefFor(r: Route): string {
-  return r.page === 'bank' ? `#banks/${encodeURIComponent(r.name)}` : r.page === 'overview' ? '#' : `#${r.page}`
+  switch (r.page) {
+    case 'place': return `#places/${encodeURIComponent(r.name)}`
+    case 'places': return r.type == null ? '#places' : `#places?type=${encodeURIComponent(r.type)}`
+    case 'overview': return '#'
+    default: return `#${r.page}`
+  }
 }
 
 /** Hash routing, so every screen has its own link and Back works (GitHub Pages friendly). */

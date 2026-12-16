@@ -40,6 +40,7 @@ src/components/        экраны и диалоги
 
 1. Зарегистрируйтесь на [supabase.com](https://supabase.com) и создайте проект (бесплатного тарифа хватает).
 2. Откройте **SQL Editor**, вставьте содержимое `supabase/migrations/20261215000000_init.sql` и нажмите **Run**.
+   Затем так же по очереди выполните остальные файлы из `supabase/migrations/` (по возрастанию даты в названии): они добавляют места хранения, свои категории, типы мест и теги.
    Или через CLI: `supabase link --project-ref <ref>` и `supabase db push`.
 3. В **Project Settings → API** скопируйте **Project URL** и **anon / publishable key**.
 

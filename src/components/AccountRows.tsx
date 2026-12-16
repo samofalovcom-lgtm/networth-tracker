@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { formatMoney, parseAmount, rateFor } from '../lib/money'
-import { categoryColor, categoryIcon } from '../lib/palette'
-import type { Account, Settings } from '../lib/types'
+import { categoryDef, placeDef, placeTypeDef } from '../lib/catalog'
+import type { Account, Catalog, Settings } from '../lib/types'
+import { Glyph } from './Glyph'
 import { Icon } from './Icon'
 
 export interface RowHandlers {
@@ -43,25 +44,33 @@ function Amount({ a, onBalance }: { a: Account; onBalance: RowHandlers['onBalanc
   )
 }
 
-/** Account rows with inline balance editing; `showBank` adds the bank name to the meta line. */
-export function AccountRows({ list, settings, showBank, ...h }: { list: Account[]; settings: Settings; showBank?: boolean } & RowHandlers) {
+/** Account rows with inline balance editing; `showPlace` adds where the account is kept to the meta line. */
+export function AccountRows({ list, settings, catalog, showPlace, showCategory = true, onTag, ...h }: { list: Account[]; settings: Settings; catalog: Catalog; showPlace?: boolean; showCategory?: boolean; onTag?: (t: string) => void } & RowHandlers) {
   const base = settings.base_currency
   return (
     <div className="acc-list">
       {list.map((a) => {
         const r = rateFor(a.currency, settings)
-        const meta = [a.category, showBank && a.institution ? a.institution : null].filter(Boolean).join(' · ')
+        const def = categoryDef(catalog, a.kind, a.category)
+        const pl = showPlace ? placeDef(catalog, a.institution) : null
+        const pt = placeTypeDef(catalog, pl?.type)
+        const meta = [showCategory ? a.category : null, pl ? `${pt ? pt.icon + ' ' : ''}${pl.name}` : null].filter(Boolean).join(' · ')
         return (
           <div className="acc" key={a.id}>
-            <div className="avatar" style={{ color: categoryColor(a.kind, a.category), background: `${categoryColor(a.kind, a.category)}1A` }} aria-hidden="true">
-              <Icon name={categoryIcon(a.kind, a.category, a.currency)} size={18} />
-            </div>
+            <Glyph icon={def.icon} color={def.color} size={40} />
             <div className="acc-body">
               <div className="acc-name">{a.name}</div>
               <div className="acc-meta">
                 {meta}
-                {a.currency !== base && (r ? <> · <span className="num">≈ {formatMoney(a.balance * r, base)}</span></> : <> · <span className="warn">нет курса {a.currency}</span></>)}
+                {a.currency !== base && (r ? <>{meta && ' · '}<span className="num">≈ {formatMoney(a.balance * r, base)}</span></> : <>{meta && ' · '}<span className="warn">нет курса {a.currency}</span></>)}
               </div>
+              {!!a.tags?.length && (
+                <div className="acc-tags">
+                  {a.tags.map((t) => onTag
+                    ? <button key={t} type="button" className="tag small-tag" onClick={() => onTag(t)} aria-label={`Показать счета с тегом ${t}`}>#{t}</button>
+                    : <span key={t} className="tag small-tag">#{t}</span>)}
+                </div>
+              )}
             </div>
             <Amount a={a} onBalance={h.onBalance} />
             <div className="acc-actions">
