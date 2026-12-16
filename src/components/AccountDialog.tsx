@@ -3,6 +3,7 @@ import { cleanName, guessPlaceType, nextColor, tagCounts } from '../lib/catalog'
 import { convert, decimalsFor, formatMoney, parseAmount } from '../lib/money'
 import { BANK_SUGGESTIONS, CURRENCIES, type Account, type Catalog, type Kind, type Settings } from '../lib/types'
 import { Dialog } from './Dialog'
+import { Icon } from './Icon'
 import { EmojiPicker } from './Pickers'
 import { TagInput } from './TagInput'
 
@@ -23,6 +24,8 @@ interface Props {
   onClose: () => void
   /** `catalog` is set when the user created a new category, place or place type here. */
   onSave: (a: Omit<Account, 'id'>, catalog: Catalog | null) => void
+  /** Shown for an existing account. */
+  onDelete?: (a: Account) => void
 }
 
 export function AccountDialog(p: Props) {
@@ -33,7 +36,7 @@ export function AccountDialog(p: Props) {
   )
 }
 
-function AccountForm({ account, initialKind, initialPlace, accounts, catalog, showPlace, showTags, baseCurrency, settings, onClose, onSave }: Props) {
+function AccountForm({ account, initialKind, initialPlace, accounts, catalog, showPlace, showTags, baseCurrency, settings, onClose, onSave, onDelete }: Props) {
   const startKind = account?.kind ?? initialKind ?? 'asset'
   const catsOf = (k: Kind) => catalog.categories.filter((c) => c.kind === k)
   const [kind, setKind] = useState<Kind>(startKind)
@@ -181,6 +184,7 @@ function AccountForm({ account, initialKind, initialPlace, accounts, catalog, sh
 
       {err && <p className="error" role="alert">{err}</p>}
       <div className="actions end">
+        {account && onDelete && <button type="button" className="danger-btn" style={{ marginRight: 'auto' }} onClick={() => onDelete(account)}><Icon name="trash" />Удалить</button>}
         <button type="button" onClick={onClose}>Отмена</button>
         <button className="primary">Сохранить</button>
       </div>

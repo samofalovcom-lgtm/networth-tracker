@@ -5,6 +5,7 @@ import { formatMoney, toBase } from '../lib/money'
 import { NO_PLACE, NO_TYPE, type Account, type Catalog, type Kind, type Settings } from '../lib/types'
 import { AccountRows, type RowHandlers } from './AccountRows'
 import { Glyph, PlaceAvatar } from './Glyph'
+import { placeColor } from '../lib/palette'
 import { Icon } from './Icon'
 
 export type GroupBy = 'category' | 'place' | 'type' | 'tag' | 'currency' | 'none'
@@ -62,11 +63,17 @@ export function Accounts(p: Props) {
     : []
 
   const groupIcon = (g: Group): ReactNode => {
-    if (groupBy === 'category') { const d = categoryDef(p.catalog, tab, g.name); return <Glyph icon={d.icon} color={d.color} size={28} /> }
-    if (groupBy === 'type') { const d = placeTypeDef(p.catalog, g.key); return d ? <Glyph icon={d.icon} color={d.color} size={28} /> : <Glyph icon="📍" color="#64748B" size={28} /> }
-    if (groupBy === 'place') return <PlaceAvatar name={g.name} none={g.key == null} size={28} />
+    if (groupBy === 'category') { const d = categoryDef(p.catalog, tab, g.name); return <Glyph icon={d.icon} color={d.color} size={32} /> }
+    if (groupBy === 'type') { const d = placeTypeDef(p.catalog, g.key); return d ? <Glyph icon={d.icon} color={d.color} size={32} /> : <Glyph icon="📍" color="#64748B" size={32} /> }
+    if (groupBy === 'place') return <PlaceAvatar name={g.name} none={g.key == null} size={32} />
     if (groupBy === 'tag') return <span className="group-hash" aria-hidden="true">#</span>
     return <span className="group-cur" aria-hidden="true">{g.name}</span>
+  }
+  const groupColor = (g: Group): string => {
+    if (groupBy === 'category') return categoryDef(p.catalog, tab, g.name).color
+    if (groupBy === 'type') return placeTypeDef(p.catalog, g.key)?.color ?? '#64748B'
+    if (groupBy === 'place') return g.key ? placeColor(g.name) : '#64748B'
+    return '#635BFF'
   }
   const rows = (l: Account[]) => (
     <AccountRows list={l} settings={p.settings} catalog={p.catalog} showPlace={groupBy !== 'place'} showCategory={groupBy !== 'category'} onTag={(t) => setTag(t)} onEdit={p.onEdit} onDelete={p.onDelete} onBalance={p.onBalance} />
@@ -130,17 +137,27 @@ export function Accounts(p: Props) {
             )}
             {groupBy === 'none' || !p.wide
               ? rows(list)
-              : groups.map((g) => (
-                  <div className="acc-group" key={g.name}>
-                    <div className="acc-group-head">
-                      {groupIcon(g)}
-                      <b>{g.name}</b>
-                      <span className="muted small">{g.accounts.length}</span>
-                      <span className="num">{formatMoney(tab === 'asset' ? g.assets : g.liabilities, base)}</span>
-                    </div>
-                    {rows(g.accounts)}
-                  </div>
-                ))}
+              : <div className="acc-groups">{groups.map((g) => {
+                  const sum = tab === 'asset' ? g.assets : g.liabilities
+                  const share = total > 0 ? Math.round((sum / total) * 100) : 0
+                  const color = groupColor(g)
+                  return (
+                    <section className="acc-group" key={g.name} style={{ ['--accent' as string]: color }} aria-label={g.name}>
+                      <header className="acc-group-head">
+                        {groupIcon(g)}
+                        <div className="acc-group-title">
+                          <b>{g.name}</b>
+                          <span className="muted small">{g.accounts.length} · {share}% {tab === 'asset' ? 'активов' : 'долгов'}</span>
+                        </div>
+                        <div className="acc-group-sum">
+                          <span className={`num ${tab === 'liability' ? 'neg' : ''}`}>{formatMoney(sum, base)}</span>
+                          <span className="group-share" aria-hidden="true"><i style={{ width: `${Math.max(share, 2)}%` }} /></span>
+                        </div>
+                      </header>
+                      {rows(g.accounts)}
+                    </section>
+                  )
+                })}</div>}
           </div>
           {list.length > 0 && !filtered && (
             <div className="list-total"><span>Итого {tab === 'asset' ? 'активов' : 'долгов'}</span><span className="num">{formatMoney(total, base)}</span></div>

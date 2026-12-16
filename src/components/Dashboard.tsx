@@ -373,6 +373,7 @@ export function Dashboard({ session }: { session: Session }) {
         baseCurrency={base}
         settings={p.settings}
         onClose={() => setAccDlg((d) => ({ ...d, open: false, account: null, bank: undefined }))}
+        onDelete={(a) => { setAccDlg((d) => ({ ...d, open: false, account: null, bank: undefined })); rowHandlers.onDelete(a) }}
         onSave={(a, c) => {
           if (c) p.saveCatalog(c)
           if (accDlg.account) p.editAccount(accDlg.account.id, a)
