@@ -1,7 +1,8 @@
 import { CATEGORIES, type Kind } from './types'
+import type { IconName } from '../components/Icon'
 // Categorical colours for allocation; every use also shows a text label and %.
-const COLORS = ['#635BFF', '#00B8D9', '#0CB87F', '#F5A623', '#E85D9C', '#8E8AFF', '#A3ACB9']
-const LIAB = ['#DF1B41', '#FF7A45', '#F5A623', '#E85D9C', '#A960EE', '#A3ACB9']
+const COLORS = ['#635BFF', '#0891B2', '#059669', '#D97706', '#DB2777', '#7C3AED', '#64748B']
+const LIAB = ['#DF1B41', '#EA580C', '#D97706', '#DB2777', '#9333EA', '#64748B']
 
 export function categoryColor(kind: Kind, cat: string): string {
   const list = CATEGORIES[kind]
@@ -31,4 +32,16 @@ export function inkOn(hex: string): string {
   const n = parseInt(hex.slice(1), 16)
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
   return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? '#0F172A' : '#FFFFFF'
+}
+
+const CATEGORY_ICONS: Record<string, IconName> = {
+  'Наличные и карты': 'card', 'Вклады и счета': 'piggy', 'Инвестиции': 'up', 'Недвижимость': 'house',
+  'Транспорт': 'car', 'Криптовалюта': 'bitcoin', 'Ипотека': 'house', 'Потребкредит': 'handCoins',
+  'Кредитная карта': 'card', 'Автокредит': 'car', 'Долги людям': 'users',
+}
+
+/** Icon for an account: by category, bitcoin for BTC accounts, a box or receipt for "Прочее". */
+export function categoryIcon(kind: Kind, category: string, currency?: string): IconName {
+  if (currency === 'BTC' || currency === 'USDT') return 'bitcoin'
+  return CATEGORY_ICONS[category] ?? (kind === 'asset' ? 'box' : 'receipt')
 }
