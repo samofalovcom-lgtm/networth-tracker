@@ -57,7 +57,7 @@ function Amount({ a, onBalance }: { a: Account; onBalance: RowHandlers['onBalanc
 }
 
 /** Place rows with inline amount editing; the meta line shows the category and tags. */
-export function AccountRows({ list, settings, catalog, showCategory = true, onTag, ...h }: { list: Account[]; settings: Settings; catalog: Catalog; showCategory?: boolean; onTag?: (t: string) => void } & RowHandlers) {
+export function AccountRows({ list, settings, catalog, showCategory = true, showGlyph = true, onTag, ...h }: { list: Account[]; settings: Settings; catalog: Catalog; showCategory?: boolean; showGlyph?: boolean; onTag?: (t: string) => void } & RowHandlers) {
   const base = settings.base_currency
   return (
     <div className="acc-list">
@@ -66,8 +66,8 @@ export function AccountRows({ list, settings, catalog, showCategory = true, onTa
         const def = categoryDef(catalog, a.category)
         const meta = showCategory ? a.category : ''
         return (
-          <div className="acc" key={a.id}>
-            <Glyph icon={def.icon} color={def.color} size={40} />
+          <div className={`acc ${showGlyph ? '' : 'no-glyph'}`} key={a.id}>
+            {showGlyph && <Glyph icon={def.icon} color={def.color} size={28} />}
             <div className="acc-body">
               <button type="button" className="acc-name" onClick={() => h.onEdit(a)} title="Изменить">{a.name}</button>
               {(meta || !!a.tags?.length) && (

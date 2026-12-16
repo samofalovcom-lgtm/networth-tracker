@@ -5,7 +5,6 @@ import { formatMoney, toBase } from '../lib/money'
 import { NO_CATEGORY, type Account, type Catalog, type Kind, type Settings } from '../lib/types'
 import { AccountRows, type RowHandlers } from './AccountRows'
 import { Glyph } from './Glyph'
-import { plural } from '../lib/groups'
 import { Icon } from './Icon'
 
 export type GroupBy = 'category' | 'tag' | 'currency' | 'none'
@@ -63,16 +62,12 @@ export function Accounts(p: Props) {
     : []
 
   const groupIcon = (g: Group): ReactNode => {
-    if (groupBy === 'category') { const d = categoryDef(p.catalog, g.name); return <Glyph icon={d.icon} color={d.color} size={32} /> }
+    if (groupBy === 'category') { const d = categoryDef(p.catalog, g.name); return <Glyph icon={d.icon} color={d.color} size={22} /> }
     if (groupBy === 'tag') return <span className="group-hash" aria-hidden="true">#</span>
     return <span className="group-cur" aria-hidden="true">{g.name}</span>
   }
-  const groupColor = (g: Group): string => {
-    if (groupBy === 'category') return categoryDef(p.catalog, g.name).color
-    return '#635BFF'
-  }
   const rows = (l: Account[]) => (
-    <AccountRows list={l} settings={p.settings} catalog={p.catalog} showCategory={groupBy !== 'category'} onTag={(t) => setTag(t)} onEdit={p.onEdit} onDelete={p.onDelete} onBalance={p.onBalance} />
+    <AccountRows list={l} settings={p.settings} catalog={p.catalog} showCategory={groupBy !== 'category'} showGlyph={!p.wide || groupBy !== 'category'} onTag={(t) => setTag(t)} onEdit={p.onEdit} onDelete={p.onDelete} onBalance={p.onBalance} />
   )
 
   return (
@@ -80,7 +75,7 @@ export function Accounts(p: Props) {
       <div className="card-head">
         <div>
           <h2 id="acc-h">{p.wide ? 'Все места' : 'Места'}</h2>
-          <p className="muted small">Одно место — одна сумма. Нажмите на сумму, чтобы её обновить</p>
+          {!p.wide && <p className="muted small">Нажмите на сумму, чтобы её обновить</p>}
         </div>
         <div className="actions">
           <button className="ghost" onClick={p.onSettings}><Icon name="exchange" /><span className="label-hide">Курсы валют</span></button>
@@ -143,18 +138,16 @@ export function Accounts(p: Props) {
               : <div className="acc-groups">{groups.map((g) => {
                   const sum = tab === 'asset' ? g.assets : g.liabilities
                   const share = total > 0 ? Math.round((sum / total) * 100) : 0
-                  const color = groupColor(g)
                   return (
-                    <section className="acc-group" key={g.name} style={{ ['--accent' as string]: color }} aria-label={g.name}>
+                    <section className="acc-group" key={g.name} aria-label={g.name}>
                       <header className="acc-group-head">
                         {groupIcon(g)}
                         <div className="acc-group-title">
                           <b>{g.name}</b>
-                          <span className="muted small">{plural(g.accounts.length)} · {share}% {tab === 'asset' ? 'денег' : 'долгов'}</span>
+                          <span className="muted">{g.accounts.length} · {share}%</span>
                         </div>
                         <div className="acc-group-sum">
                           <span className={`num ${tab === 'liability' ? 'neg' : ''}`}>{formatMoney(sum, base)}</span>
-                          <span className="group-share" aria-hidden="true"><i style={{ width: `${Math.max(share, 2)}%` }} /></span>
                         </div>
                       </header>
                       {rows(g.accounts)}

@@ -83,15 +83,15 @@ export interface LegacyCatalog {
   places?: { name: string; type: string | null }[]
 }
 
-export const PALETTE = ['#635BFF', '#0891B2', '#059669', '#D97706', '#DB2777', '#7C3AED', '#2563EB', '#65A30D', '#EA580C', '#9333EA', '#DF1B41', '#64748B']
+export const PALETTE = ['#06525C', '#0891B2', '#059669', '#D97706', '#DB2777', '#0E7490', '#2563EB', '#65A30D', '#EA580C', '#B45309', '#DF1B41', '#64748B']
 
 export const DEFAULT_CATALOG: Catalog = {
   version: 2,
   categories: [
     { name: 'Банк', icon: '🏦', color: '#2563EB' },
     { name: 'Брокер', icon: '📊', color: '#059669' },
-    { name: 'Криптобиржа', icon: '🪙', color: '#7C3AED' },
-    { name: 'Криптокошелёк', icon: '🔐', color: '#9333EA' },
+    { name: 'Криптобиржа', icon: '🪙', color: '#0E7490' },
+    { name: 'Криптокошелёк', icon: '🔐', color: '#B45309' },
     { name: 'Наличные', icon: '💵', color: '#D97706' },
     { name: 'Недвижимость', icon: '🏠', color: '#DB2777' },
     { name: 'Транспорт', icon: '🚗', color: '#0891B2' },

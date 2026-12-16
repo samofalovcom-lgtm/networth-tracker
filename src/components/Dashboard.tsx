@@ -289,7 +289,7 @@ export function Dashboard({ session }: { session: Session }) {
     case 'places':
       page = (
         <>
-          <div className="page-head span-12"><div><h1>Места</h1><p className="muted">Где лежат ваши деньги и кому вы должны. Одно место — одна сумма</p></div></div>
+          <div className="page-head span-12"><div><h1>Места</h1></div></div>
           {notices}
           {accountsCard(true, route.category ?? null)}
         </>
