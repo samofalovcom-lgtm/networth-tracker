@@ -40,7 +40,7 @@ export function AuthScreen() {
       <div>
         <div className="brand"><span className="brand-mark"><Icon name="logo" /></span>Учёт капитала</div>
         <h1 style={{ marginTop: 24 }}>Сколько вы на самом деле стоите — в одной цифре</h1>
-        <p className="lead">Внесите счета и долги, а приложение посчитает чистый капитал и покажет, как он меняется.</p>
+        <p className="lead">Запишите, где лежат деньги и какие есть долги, а приложение посчитает чистый капитал и покажет, как он меняется.</p>
         <ul className="features">
           {FEATURES.map(([ic, t]) => (
             <li key={t}><span className="stat-ic"><Icon name={ic} size={16} /></span>{t}</li>

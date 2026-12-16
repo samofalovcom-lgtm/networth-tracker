@@ -6,14 +6,13 @@ import { changeSince, formatMoney, formatSigned, monthKey, rebase, snapInBase, t
 import { supabase } from '../lib/supabase'
 import type { Account, Kind, Snapshot } from '../lib/types'
 import { AccountDialog } from './AccountDialog'
-import { PlacePage, PlacesPage } from './Places'
-import { allPlaces, needsMigration, plural } from '../lib/groups'
+import { groupAccounts, needsMigration, plural } from '../lib/groups'
 import { CategoriesPage } from './Categories'
 import { BottomNav, SideNav } from './Nav'
-import { accountPlaceType, placeTypeDef } from '../lib/catalog'
-import { groupAccounts } from '../lib/groups'
+import { categoryDef } from '../lib/catalog'
 import { Glyph } from './Glyph'
-import { NO_TYPE } from '../lib/types'
+import { NO_CATEGORY } from '../lib/types'
+import { MergeNotice, MigrationNotice } from './Notices'
 import { Accounts } from './Accounts'
 import { Allocation } from './Allocation'
 import { History } from './History'
@@ -26,15 +25,15 @@ import { CurrencySwitch } from './CurrencySwitch'
 import { Currencies } from './Currencies'
 
 const DEMO: Omit<Account, 'id'>[] = [
-  { name: 'Зарплатная карта', kind: 'asset', category: 'Наличные и карты', currency: 'RUB', balance: 185000, institution: 'Т-Банк', tags: [] },
-  { name: 'Накопительный счёт', kind: 'asset', category: 'Вклады и счета', currency: 'RUB', balance: 920000, institution: 'Сбербанк', tags: ['подушка'] },
-  { name: 'Акции и облигации', kind: 'asset', category: 'Инвестиции', currency: 'RUB', balance: 1340000, institution: 'Т-Инвестиции', tags: ['долгосрочно'] },
-  { name: 'Долларовые сбережения', kind: 'asset', category: 'Вклады и счета', currency: 'USD', balance: 6500, institution: 'Альфа-Банк', tags: ['подушка'] },
-  { name: 'USDT', kind: 'asset', category: 'Криптовалюта', currency: 'USDT', balance: 2400, institution: 'Bybit', tags: ['долгосрочно'] },
-  { name: 'Наличные доллары', kind: 'asset', category: 'Наличные и карты', currency: 'USD', balance: 1500, institution: 'Сейф дома', tags: ['подушка'] },
+  { name: 'Сбербанк', kind: 'asset', category: 'Банк', currency: 'RUB', balance: 920000, tags: ['подушка'] },
+  { name: 'Т-Банк', kind: 'asset', category: 'Банк', currency: 'RUB', balance: 185000, tags: [] },
+  { name: 'Альфа-Банк', kind: 'asset', category: 'Банк', currency: 'USD', balance: 6500, tags: ['подушка'] },
+  { name: 'Т-Инвестиции', kind: 'asset', category: 'Брокер', currency: 'RUB', balance: 1340000, tags: ['долгосрочно'] },
+  { name: 'Bybit', kind: 'asset', category: 'Криптобиржа', currency: 'USDT', balance: 2400, tags: ['долгосрочно'] },
+  { name: 'Сейф дома', kind: 'asset', category: 'Наличные', currency: 'USD', balance: 1500, tags: ['подушка'] },
   { name: 'Квартира', kind: 'asset', category: 'Недвижимость', currency: 'RUB', balance: 9800000, tags: ['семья'] },
-  { name: 'Ипотека', kind: 'liability', category: 'Ипотека', currency: 'RUB', balance: 5200000, institution: 'Сбербанк', tags: ['семья'] },
-  { name: 'Кредитная карта', kind: 'liability', category: 'Кредитная карта', currency: 'RUB', balance: 42000, institution: 'Альфа-Банк', tags: [] },
+  { name: 'Ипотека Сбербанк', kind: 'liability', category: 'Ипотека', currency: 'RUB', balance: 5200000, tags: ['семья'] },
+  { name: 'Кредитка Альфа', kind: 'liability', category: 'Кредит', currency: 'RUB', balance: 42000, tags: [] },
 ]
 
 function Delta({ v, cur, label }: { v: number | null; cur: string; label: string }) {
@@ -94,7 +93,7 @@ export function Dashboard({ session }: { session: Session }) {
         const k = 12 - i
         await p.putSnapshot({ month: m, assets: Math.round(10_600_000 + k * 190_000 + Math.sin(k) * 150_000), liabilities: Math.round(5_850_000 - k * 50_000), currency: base, is_manual: true })
       }
-      show('Добавлен пример — меняйте и удаляйте счета как нужно')
+      show('Добавлен пример — меняйте и удаляйте места как нужно')
     } finally {
       setDemoBusy(false)
     }
@@ -105,8 +104,8 @@ export function Dashboard({ session }: { session: Session }) {
       ['Месяц', 'Активы', 'Долги', 'Капитал', 'Валюта'],
       ...[...p.snapshots].sort((a, b) => a.month.localeCompare(b.month)).map((s) => [s.month.slice(0, 7), s.assets, s.liabilities, s.assets - s.liabilities, s.currency]),
       [],
-      ['Счёт', 'Тип', 'Категория', 'Место', 'Тип места', 'Теги', 'Баланс', 'Валюта'],
-      ...p.accounts.map((a) => [a.name, a.kind === 'asset' ? 'Актив' : 'Долг', a.category, a.institution ?? '', accountPlaceType(p.catalog, a) ?? '', (a.tags ?? []).join(', '), a.balance, a.currency]),
+      ['Место', 'Деньги/долг', 'Категория', 'Теги', 'Сумма', 'Валюта'],
+      ...p.accounts.map((a) => [a.name, a.kind === 'asset' ? 'Деньги' : 'Долг', a.category, (a.tags ?? []).join(', '), a.balance, a.currency]),
     ])
     try {
       await navigator.clipboard.writeText(csv)
@@ -128,20 +127,19 @@ export function Dashboard({ session }: { session: Session }) {
     p.updateSettings(next)
     show(`Все суммы теперь в ${c}`)
   }
-  const places = allPlaces(p.accounts, p.catalog, p.settings).filter((g) => g.key != null)
   const migrate = needsMigration(p.schema)
   const statusChip = p.status === 'ready' && <span className={`status ${p.saving ? 'busy' : ''}`} role="status">{p.saving ? 'Сохранение…' : 'Сохранено'}</span>
   const rowHandlers = {
     onEdit: (a: Account) => setAccDlg({ open: true, account: a, kind: a.kind }),
-    onDelete: (a: Account) => { p.removeAccount(a); show(`«${a.name}» удалён`, () => p.restoreAccount(a)) },
+    onDelete: (a: Account) => { p.removeAccount(a); show(`«${a.name}» удалено`, () => p.restoreAccount(a)) },
     onBalance: (a: Account, balance: number) => p.editAccount(a.id, { balance }),
   }
-  const addAccount = (kind: Kind = 'asset', place?: string | null) => setAccDlg({ open: true, account: null, kind, bank: place })
+  const addAccount = (kind: Kind = 'asset', category?: string | null) => setAccDlg({ open: true, account: null, kind, bank: category })
 
   const shell = (content: ReactNode, busy = false) => (
     <div className="app">
       <a className="skip" href="#main">К содержимому</a>
-      <SideNav route={route} email={session.user.email} counts={{ accounts: p.accounts.length || undefined, places: places.length || undefined }} onLogout={logout} />
+      <SideNav route={route} email={session.user.email} counts={{ places: p.accounts.length || undefined, categories: new Set(p.accounts.map((a) => a.category)).size || undefined }} onLogout={logout} />
       <div className="app-main">
         <header className="topbar">
           <div className="container">
@@ -202,16 +200,16 @@ export function Dashboard({ session }: { session: Session }) {
               <Delta v={dYear} cur={base} label="за год" />
             </div>
             {p.totals.missingRates.length > 0 && (
-              <p className="error" role="alert">Не учтены счета без курса: {p.totals.missingRates.join(', ')}. <button className="link" onClick={() => setSetOpen(true)}>Задать курс</button></p>
+              <p className="error" role="alert">Не учтены места без курса: {p.totals.missingRates.join(', ')}. <button className="link" onClick={() => setSetOpen(true)}>Задать курс</button></p>
             )}
           </div>
           <div className="split">
-            <div className="split-bar" role="img" aria-label={`Активы ${formatMoney(assets, base)}, долги ${formatMoney(liabilities, base)}`}>
+            <div className="split-bar" role="img" aria-label={`Деньги ${formatMoney(assets, base)}, долги ${formatMoney(liabilities, base)}`}>
               <i className="seg-a" style={{ width: `${sumSplit ? (assets / sumSplit) * 100 : 50}%` }} />
               <i className="seg-l" style={{ width: `${sumSplit ? (liabilities / sumSplit) * 100 : 50}%` }} />
             </div>
             <div className="split-legend">
-              <span><span className="dot seg-a" />Активы <b className="num">{formatMoney(assets, base)}</b></span>
+              <span><span className="dot seg-a" />Деньги <b className="num">{formatMoney(assets, base)}</b></span>
               <span><span className="dot seg-l" />Долги <b className="num">{formatMoney(liabilities, base)}</b></span>
             </div>
           </div>
@@ -223,22 +221,25 @@ export function Dashboard({ session }: { session: Session }) {
 
   const stats = (
     <>
-      <Stat icon="wallet" label="Активы" value={formatMoney(assets, base)} sub={`${p.accounts.filter((a) => a.kind === 'asset').length} счетов`} />
-      <Stat icon="card" tone="neg" label="Долги" value={formatMoney(liabilities, base)} sub={assets > 0 ? `${debtRatio}% от активов` : 'нет активов'} />
+      <Stat icon="wallet" label="Деньги" value={formatMoney(assets, base)} sub={plural(p.accounts.filter((a) => a.kind === 'asset').length)} />
+      <Stat icon="card" tone="neg" label="Долги" value={formatMoney(liabilities, base)} sub={assets > 0 ? `${debtRatio}% от денег` : 'денег пока нет'} />
       <Stat icon={dMonth != null && dMonth < 0 ? 'down' : 'up'} tone={dMonth == null ? undefined : dMonth >= 0 ? 'pos' : 'neg'} label="За месяц" value={dMonth == null ? '—' : formatSigned(dMonth, base)} sub="к прошлому месяцу" />
       <Stat icon={dYear != null && dYear < 0 ? 'down' : 'up'} tone={dYear == null ? undefined : dYear >= 0 ? 'pos' : 'neg'} label="За 12 месяцев" value={dYear == null ? '—' : formatSigned(dYear, base)} sub="к тому же месяцу год назад" />
     </>
   )
 
-  const accountsCard = (wide: boolean) => (
+  const accountsCard = (wide: boolean, only: string | null = null) => (
     <Accounts
+      key={only ?? ''}
       wide={wide}
+      only={only}
+      onClearOnly={() => { window.location.hash = hrefFor({ page: 'places' }) }}
       accounts={p.accounts}
       catalog={p.catalog}
       settings={p.settings}
       assets={assets}
       liabilities={liabilities}
-      onAdd={(kind) => addAccount(kind)}
+      onAdd={(kind) => addAccount(kind, only)}
       onSettings={() => setSetOpen(true)}
       onDemo={demo}
       demoBusy={demoBusy}
@@ -246,28 +247,26 @@ export function Dashboard({ session }: { session: Session }) {
     />
   )
 
-  // Accounts in a place without a type → "Без типа"; accounts with no place at all → "Без места".
-  const byType = groupAccounts(p.accounts, p.settings, (a) => (a.institution ? accountPlaceType(p.catalog, a) ?? NO_TYPE : null), 'Без места')
+  const byCategory = groupAccounts(p.accounts, p.settings, (a) => a.category, NO_CATEGORY)
   const placesSummary = (
     <section className="card span-8" aria-labelledby="bs-h">
       <div className="card-head">
         <div>
           <h2 id="bs-h">Где лежат деньги</h2>
-          <p className="muted small">По типам мест: банки, брокеры, биржи, наличные…</p>
+          <p className="muted small">По категориям: банки, брокеры, биржи, наличные…</p>
         </div>
         <a className="btn ghost" href={hrefFor({ page: 'places' })}>Все места<Icon name="chevron" size={16} /></a>
       </div>
       <ul className="type-rows">
-        {byType.map((g) => {
-          const d = g.key && g.key !== NO_TYPE ? placeTypeDef(p.catalog, g.key) : null
-          const n = new Set(g.accounts.map((a) => a.institution).filter(Boolean)).size
+        {byCategory.map((g) => {
+          const d = categoryDef(p.catalog, g.key)
           const share = assets > 0 ? (g.assets / assets) * 100 : 0
           return (
             <li key={g.name}>
-              <a href={g.key == null ? hrefFor({ page: 'place', name: '' }) : hrefFor({ page: 'places', type: g.key === NO_TYPE ? '' : g.key })}>
-                <Glyph icon={d?.icon ?? (g.key == null ? '🗂️' : '📍')} color={d?.color ?? '#64748B'} size={40} />
-                <span className="type-name"><b>{g.name}</b><span className="muted small">{g.key ? plural(n, 'место', 'места', 'мест') : plural(g.accounts.length)}</span></span>
-                <span className="type-bar" aria-hidden="true"><i style={{ width: `${share}%`, background: d?.color ?? '#94A3B8' }} /></span>
+              <a href={hrefFor({ page: 'places', category: g.key ?? '' })}>
+                <Glyph icon={d.icon} color={d.color} size={40} />
+                <span className="type-name"><b>{g.name}</b><span className="muted small">{g.accounts.length === 1 ? g.accounts[0].name : plural(g.accounts.length)}</span></span>
+                <span className="type-bar" aria-hidden="true"><i style={{ width: `${share}%`, background: d.color }} /></span>
                 <span className={`num ${g.net < 0 ? 'neg' : ''}`}>{formatMoney(g.net, base)}</span>
                 <Icon name="chevron" size={16} />
               </a>
@@ -278,43 +277,22 @@ export function Dashboard({ session }: { session: Session }) {
     </section>
   )
 
+  const notices = (
+    <>
+      {migrate && <MigrationNotice />}
+      <MergeNotice plan={p.mergePlan} onMerge={() => { p.mergeIntoPlaces(); show('Счета объединены в места') }} />
+    </>
+  )
+
   let page: ReactNode
   switch (route.page) {
-    case 'accounts':
-      page = (
-        <>
-          <div className="page-head span-12"><div><h1>Счета</h1><p className="muted">Все активы и долги — группируйте по категориям, местам, типам, тегам или валютам</p></div></div>
-          {accountsCard(true)}
-        </>
-      )
-      break
     case 'places':
       page = (
-        <PlacesPage
-          accounts={p.accounts}
-          catalog={p.catalog}
-          settings={p.settings}
-          assetsTotal={assets}
-          migrate={migrate}
-          typeFilter={route.type ?? null}
-          onAdd={(pl) => addAccount('asset', pl)}
-          onCreatePlace={(name, type, c) => { p.putPlace(name, type, c); show(`Место «${name}» добавлено`) }}
-        />
-      )
-      break
-    case 'place':
-      page = (
-        <PlacePage
-          name={route.name}
-          accounts={p.accounts}
-          catalog={p.catalog}
-          settings={p.settings}
-          netTotal={net}
-          onAdd={(pl) => addAccount('asset', pl)}
-          onSave={(from, to, type, c) => { p.renamePlace(from, to, type, c); show(from !== to ? `Место переименовано в «${to}»` : 'Место сохранено') }}
-          onDeletePlace={(n) => { p.deletePlace(n); show(`Место «${n}» удалено`) }}
-          {...rowHandlers}
-        />
+        <>
+          <div className="page-head span-12"><div><h1>Места</h1><p className="muted">Где лежат ваши деньги и кому вы должны. Одно место — одна сумма</p></div></div>
+          {notices}
+          {accountsCard(true, route.category ?? null)}
+        </>
       )
       break
     case 'categories':
@@ -327,6 +305,7 @@ export function Dashboard({ session }: { session: Session }) {
           onSaveCatalog={p.saveCatalog}
           onRenameCategory={p.renameCategory}
           onRenameTag={p.renameTag}
+          onOpenCategory={(c) => { window.location.hash = hrefFor({ page: 'places', category: c }) }}
           notify={(text) => show(text)}
         />
       )
@@ -348,6 +327,7 @@ export function Dashboard({ session }: { session: Session }) {
     default:
       page = (
         <>
+          {notices}
           {hero}
           {stats}
           {p.accounts.length ? placesSummary : accountsCard(false)}
@@ -365,10 +345,9 @@ export function Dashboard({ session }: { session: Session }) {
         open={accDlg.open}
         account={accDlg.account}
         initialKind={accDlg.kind}
-        initialPlace={accDlg.bank}
+        initialCategory={accDlg.bank}
         accounts={p.accounts}
         catalog={p.catalog}
-        showPlace={p.schema.institution}
         showTags={p.schema.tags}
         baseCurrency={base}
         settings={p.settings}

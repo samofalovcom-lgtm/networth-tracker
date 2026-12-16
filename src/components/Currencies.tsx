@@ -1,3 +1,4 @@
+import { plural } from '../lib/groups'
 import { byCurrency, formatMoney } from '../lib/money'
 import { CURRENCY_NAMES, CURRENCY_SYMBOLS, type Account, type Settings } from '../lib/types'
 
@@ -22,7 +23,7 @@ export function Currencies({ accounts, settings, assetsTotal, onRates }: { accou
             <li key={h.currency} className="cur-tile">
               <div className="cur-top">
                 <span className="cur-badge" aria-hidden="true">{CURRENCY_SYMBOLS[h.currency] ?? h.currency.charAt(0)}</span>
-                <span className="cur-name">{CURRENCY_NAMES[h.currency] ?? h.currency}<span className="muted small"> · {h.accounts} сч.</span></span>
+                <span className="cur-name">{CURRENCY_NAMES[h.currency] ?? h.currency}<span className="muted small"> · {plural(h.accounts)}</span></span>
               </div>
               <div className={`cur-amount num ${h.net < 0 ? 'neg' : ''}`}>{formatMoney(h.net, h.currency)}</div>
               <div className="cur-sub small">

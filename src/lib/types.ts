@@ -1,5 +1,6 @@
 export type Kind = 'asset' | 'liability'
 
+/** One place money is kept in (or owed to), with one amount: Сбербанк, Bybit, Сейф дома, Ипотека… */
 export interface Account {
   id: string
   name: string
@@ -7,7 +8,7 @@ export interface Account {
   category: string
   currency: string
   balance: number
-  /** Bank or other institution; null when not set */
+  /** Used by older versions (account inside a bank); new places leave it empty */
   institution?: string | null
   /** Free-form labels, e.g. "подушка", "на квартиру" */
   tags?: string[]
@@ -57,62 +58,46 @@ export const BANK_SUGGESTIONS = [
   'Совкомбанк', 'МТС Банк', 'Почта Банк', 'Росбанк', 'Банк ДОМ.РФ', 'Открытие', 'Россельхозбанк', 'Финуслуги',
 ]
 
-export const NO_PLACE = 'Без места'
-export const NO_TYPE = 'Без типа'
+export const NO_CATEGORY = 'Без категории'
 
-/** A user's own category of accounts (what the money is). */
+/** A user's own category of places: Банк, Брокер, Криптобиржа, Наличные, Недвижимость… */
 export interface CategoryDef {
   name: string
-  kind: Kind
   icon: string
   color: string
 }
 
-/** A kind of place money is kept in: bank, broker, crypto exchange, cash... */
-export interface PlaceTypeDef {
-  name: string
-  icon: string
-  color: string
-}
-
-/** A concrete place: Сбербанк, Т-Инвестиции, Binance, сейф дома... */
-export interface PlaceDef {
-  name: string
-  type: string | null
-}
-
+/**
+ * The user's own lists. Version 2: one list of categories shared by assets and debts.
+ * (Version 1 kept per-kind categories, place types and places; it is read once and upgraded.)
+ */
 export interface Catalog {
+  version: 2
   categories: CategoryDef[]
-  placeTypes: PlaceTypeDef[]
-  places: PlaceDef[]
+}
+
+/** The catalog as stored by older versions of the app. */
+export interface LegacyCatalog {
+  categories?: { name: string; kind?: Kind; icon: string; color: string }[]
+  placeTypes?: { name: string; icon: string; color: string }[]
+  places?: { name: string; type: string | null }[]
 }
 
 export const PALETTE = ['#635BFF', '#0891B2', '#059669', '#D97706', '#DB2777', '#7C3AED', '#2563EB', '#65A30D', '#EA580C', '#9333EA', '#DF1B41', '#64748B']
 
 export const DEFAULT_CATALOG: Catalog = {
+  version: 2,
   categories: [
-    { name: 'Наличные и карты', kind: 'asset', icon: '💳', color: '#635BFF' },
-    { name: 'Вклады и счета', kind: 'asset', icon: '🏦', color: '#0891B2' },
-    { name: 'Инвестиции', kind: 'asset', icon: '📈', color: '#059669' },
-    { name: 'Недвижимость', kind: 'asset', icon: '🏠', color: '#D97706' },
-    { name: 'Транспорт', kind: 'asset', icon: '🚗', color: '#DB2777' },
-    { name: 'Криптовалюта', kind: 'asset', icon: '🪙', color: '#7C3AED' },
-    { name: 'Прочее', kind: 'asset', icon: '📦', color: '#64748B' },
-    { name: 'Ипотека', kind: 'liability', icon: '🏡', color: '#DF1B41' },
-    { name: 'Потребкредит', kind: 'liability', icon: '💸', color: '#EA580C' },
-    { name: 'Кредитная карта', kind: 'liability', icon: '💳', color: '#D97706' },
-    { name: 'Автокредит', kind: 'liability', icon: '🚙', color: '#DB2777' },
-    { name: 'Долги людям', kind: 'liability', icon: '🤝', color: '#9333EA' },
-    { name: 'Прочее', kind: 'liability', icon: '🧾', color: '#64748B' },
-  ],
-  placeTypes: [
     { name: 'Банк', icon: '🏦', color: '#2563EB' },
     { name: 'Брокер', icon: '📊', color: '#059669' },
     { name: 'Криптобиржа', icon: '🪙', color: '#7C3AED' },
     { name: 'Криптокошелёк', icon: '🔐', color: '#9333EA' },
     { name: 'Наличные', icon: '💵', color: '#D97706' },
-    { name: 'Имущество', icon: '🏠', color: '#DB2777' },
-    { name: 'Люди', icon: '👥', color: '#0891B2' },
+    { name: 'Недвижимость', icon: '🏠', color: '#DB2777' },
+    { name: 'Транспорт', icon: '🚗', color: '#0891B2' },
+    { name: 'Займы людям', icon: '🤝', color: '#65A30D' },
+    { name: 'Ипотека', icon: '🏡', color: '#DF1B41' },
+    { name: 'Кредит', icon: '💸', color: '#EA580C' },
+    { name: 'Другое', icon: '📦', color: '#64748B' },
   ],
-  places: [],
 }

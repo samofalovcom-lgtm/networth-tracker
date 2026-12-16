@@ -52,50 +52,62 @@ it('toCsv quotes when needed', () => {
   expect(toCsv([['a,b', 1]])).toBe('"a,b",1')
 })
 
-import { groupAccounts, groupByPlace } from './groups'
-import { cleanTags, guessPlaceType, normalizeCatalog, tagCounts } from './catalog'
+import { groupAccounts } from './groups'
+import { cleanTags, guessCategory, normalizeCatalog, planMergeIntoPlaces, tagCounts } from './catalog'
 import { DEFAULT_CATALOG } from './types'
-it('groups accounts by place, with no place last', () => {
-  const g = groupByPlace(
-    [
-      acc({ id: '1', balance: 100, institution: 'Сбербанк' }),
-      acc({ id: '2', balance: 50, institution: null }),
-      acc({ id: '3', kind: 'liability', balance: 30, institution: 'Сбербанк' }),
-      acc({ id: '4', balance: 10, institution: ' Т-Банк ' }),
-    ],
-    s,
-  )
-  expect(g.map((x) => x.name)).toEqual(['Сбербанк', 'Т-Банк', 'Без места'])
+it('groups places by category, empty key last', () => {
+  const g = groupAccounts([acc({ id: '1', balance: 100, category: 'Банк' }), acc({ id: '2', balance: 50, category: '' }), acc({ id: '3', kind: 'liability', balance: 30, category: 'Банк' })], s, (a) => a.category, 'Без категории')
+  expect(g.map((x) => x.name)).toEqual(['Банк', 'Без категории'])
   expect(g[0].net).toBe(70)
 })
 
-it('groups by tags: an account is in every tag it has, untagged last', () => {
+it('groups by tags: a place is in every tag it has, untagged last', () => {
   const g = groupAccounts([acc({ id: '1', balance: 10, tags: ['a', 'b'] }), acc({ id: '2', balance: 5, tags: ['b'] }), acc({ id: '3', balance: 1 })], s, (a) => a.tags ?? [], 'Без тегов')
   expect(g.map((x) => [x.name, x.assets])).toEqual([['b', 15], ['a', 10], ['Без тегов', 1]])
 })
 
 describe('catalog', () => {
-  it('fills in defaults and whatever accounts already use', () => {
-    const c = normalizeCatalog(null, [acc({ category: 'Золото', institution: 'Binance' }), acc({ institution: 'Сбербанк' }), acc({ institution: 'Тётя Маша' })])
-    expect(c.categories.some((x) => x.name === 'Золото' && x.kind === 'asset')).toBe(true)
-    expect(c.places).toEqual([{ name: 'Binance', type: 'Криптобиржа' }, { name: 'Сбербанк', type: 'Банк' }, { name: 'Тётя Маша', type: null }])
+  it('starts from defaults and adds categories places already use', () => {
+    const c = normalizeCatalog(null, [acc({ category: 'Золото' })])
+    expect(c.categories[0].name).toBe('Банк')
+    expect(c.categories.some((x) => x.name === 'Золото')).toBe(true)
   })
-  it('keeps stored lists and adds types places refer to', () => {
-    const c = normalizeCatalog({ categories: [], placeTypes: [], places: [{ name: 'Сейф', type: 'Дом' }] }, [])
-    expect(c.categories).toEqual([])
-    expect(c.placeTypes.map((t) => t.name)).toEqual(['Дом'])
+  it('keeps a stored v2 list and upgrades an old one (its place types become categories)', () => {
+    expect(normalizeCatalog({ version: 2, categories: [{ name: 'X', icon: '📦', color: '#000' }] }, []).categories.map((c) => c.name)).toEqual(['X'])
+    const up = normalizeCatalog({ placeTypes: [{ name: 'P2P', icon: '🔁', color: '#111' }], places: [] }, [])
+    expect(up.categories.some((c) => c.name === 'P2P' && c.icon === '🔁')).toBe(true)
   })
-  it('guesses place types', () => {
-    const t = DEFAULT_CATALOG.placeTypes
-    expect(guessPlaceType('Т-Инвестиции', t)).toBe('Брокер')
-    expect(guessPlaceType('Bybit', t)).toBe('Криптобиржа')
-    expect(guessPlaceType('Сейф дома', t)).toBe('Наличные')
-    expect(guessPlaceType('Озон Банк', t)).toBe('Банк')
-    expect(guessPlaceType('Вася', t)).toBeNull()
+  it('guesses a category from the name', () => {
+    const c = DEFAULT_CATALOG.categories
+    expect(guessCategory('Т-Инвестиции', c)).toBe('Брокер')
+    expect(guessCategory('Bybit', c)).toBe('Криптобиржа')
+    expect(guessCategory('Сейф дома', c)).toBe('Наличные')
+    expect(guessCategory('Озон Банк', c)).toBe('Банк')
+    expect(guessCategory('Ипотека Сбер', c)).toBe('Ипотека')
+    expect(guessCategory('Вася', c)).toBeNull()
   })
   it('cleans and counts tags', () => {
     expect(cleanTags([' #подушка ', 'подушка', '', 'на  квартиру'])).toEqual(['подушка', 'на квартиру'])
     expect(tagCounts([acc({ tags: ['x', 'y'] }), acc({ tags: ['y'] })])).toEqual([{ tag: 'y', count: 2 }, { tag: 'x', count: 1 }])
+  })
+  it('folds old accounts into one place per bank, side and currency', () => {
+    const cats = DEFAULT_CATALOG.categories
+    const plan = planMergeIntoPlaces(
+      [
+        acc({ id: '1', balance: 100, institution: 'Сбербанк', category: 'Вклады', tags: ['a'] }),
+        acc({ id: '2', balance: 50, institution: 'Сбербанк', category: 'Карты', tags: ['b'] }),
+        acc({ id: '3', balance: 7, institution: 'Сбербанк', currency: 'USD' }),
+        acc({ id: '4', kind: 'liability', balance: 30, institution: 'Сбербанк', category: 'Ипотека' }),
+        acc({ id: '5', balance: 9, category: 'Недвижимость' }),
+      ],
+      null,
+      cats,
+    )
+    expect(plan.keep.map((k) => [k.id, k.patch.name, k.patch.category, k.patch.balance])).toEqual([
+      ['1', 'Сбербанк', 'Банк', 150], ['3', 'Сбербанк', 'Банк', 7], ['4', 'Сбербанк', 'Ипотека', 30],
+    ])
+    expect(plan.keep[0].patch.tags).toEqual(['a', 'b'])
+    expect(plan.remove.map((r) => r.id)).toEqual(['2'])
   })
 })
 

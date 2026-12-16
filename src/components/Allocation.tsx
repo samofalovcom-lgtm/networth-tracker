@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react'
-import { accountPlaceType, categoryDef, placeTypeDef } from '../lib/catalog'
+import { useState } from 'react'
+import { categoryDef } from '../lib/catalog'
 import { groupAccounts } from '../lib/groups'
 import { formatShort } from '../lib/money'
 import { placeColor } from '../lib/palette'
-import { NO_PLACE, NO_TYPE, type Account, type Catalog, type Kind, type Settings } from '../lib/types'
+import { NO_CATEGORY, type Account, type Catalog, type Kind, type Settings } from '../lib/types'
 
-type By = 'category' | 'type' | 'place'
+type By = 'category' | 'place'
 interface Row { name: string; value: number; color: string; icon?: string }
 
 function Block({ title, rows, total, empty }: { title: string; rows: Row[]; total: number; empty: string }) {
@@ -35,31 +35,26 @@ function Block({ title, rows, total, empty }: { title: string; rows: Row[]; tota
   )
 }
 
-/** Where the money is: by category, by type of place or by place. */
+/** Where the money is: by category or by place. */
 export function Allocation({ accounts, catalog, settings, assets, liabilities }: { accounts: Account[]; catalog: Catalog; settings: Settings; assets: number; liabilities: number }) {
   const [by, setBy] = useState<By>('category')
   const rows = (kind: Kind): Row[] => {
     const list = accounts.filter((a) => a.kind === kind)
+    const pick = (v: { assets: number; liabilities: number }) => (kind === 'asset' ? v.assets : v.liabilities)
     if (by === 'category')
-      return groupAccounts(list, settings, (a) => a.category, '—').map((g) => {
-        const d = categoryDef(catalog, kind, g.name)
-        return { name: g.name, value: kind === 'asset' ? g.assets : g.liabilities, color: d.color, icon: d.icon }
-      }).sort((a, b) => b.value - a.value)
-    if (by === 'type')
-      return groupAccounts(list, settings, (a) => accountPlaceType(catalog, a), NO_TYPE).map((g) => {
-        const d = placeTypeDef(catalog, g.key)
-        return { name: g.name, value: kind === 'asset' ? g.assets : g.liabilities, color: d?.color ?? '#94A3B8', icon: d?.icon }
-      })
-    return groupAccounts(list, settings, (a) => a.institution ?? null, NO_PLACE).map((g) => ({ name: g.name, value: kind === 'asset' ? g.assets : g.liabilities, color: g.key ? placeColor(g.name) : '#94A3B8' }))
+      return groupAccounts(list, settings, (a) => a.category, NO_CATEGORY)
+        .map((g) => { const d = categoryDef(catalog, g.name); return { name: g.name, value: pick(g), color: d.color, icon: d.icon } })
+        .sort((a, b) => b.value - a.value)
+    return groupAccounts(list, settings, (a) => a.name, '—').map((g) => ({ name: g.name, value: pick(g), color: placeColor(g.name) }))
   }
-  const tabs: [By, ReactNode][] = [['category', 'Категории'], ['type', 'Типы'], ['place', 'Места']]
   return (
     <section className="card span-4" aria-labelledby="alloc-h">
       <div className="card-head"><h2 id="alloc-h">Структура</h2></div>
       <div className="seg full" role="tablist" aria-label="Разрез структуры">
-        {tabs.map(([v, l]) => <button key={v} role="tab" aria-selected={by === v} onClick={() => setBy(v)}>{l}</button>)}
+        <button role="tab" aria-selected={by === 'category'} onClick={() => setBy('category')}>По категориям</button>
+        <button role="tab" aria-selected={by === 'place'} onClick={() => setBy('place')}>По местам</button>
       </div>
-      <Block title="Активы" rows={rows('asset')} total={assets} empty="Пока нет активов" />
+      <Block title="Деньги" rows={rows('asset')} total={assets} empty="Пока пусто" />
       <Block title="Долги" rows={rows('liability')} total={liabilities} empty="Долгов нет — отлично" />
     </section>
   )

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatMoney, parseAmount, rateFor } from '../lib/money'
-import { categoryDef, placeDef, placeTypeDef } from '../lib/catalog'
+import { categoryDef } from '../lib/catalog'
 import { CURRENCY_SYMBOLS, type Account, type Catalog, type Settings } from '../lib/types'
 import { Glyph } from './Glyph'
 import { Icon } from './Icon'
@@ -17,7 +17,7 @@ function pretty(v: number, cur: string): string {
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: digits }).format(v)
 }
 
-/** Balance shown as a formatted amount; click (or Tab) to edit it in place. */
+/** Amount shown formatted; click (or Tab) to edit it in place. */
 function Amount({ a, onBalance }: { a: Account; onBalance: RowHandlers['onBalance'] }) {
   const [v, setV] = useState(String(a.balance))
   const [prev, setPrev] = useState(a.balance)
@@ -38,8 +38,8 @@ function Amount({ a, onBalance }: { a: Account; onBalance: RowHandlers['onBalanc
   return (
     <div className={`amount ${a.kind === 'liability' ? 'is-debt' : ''}`}>
       <input
-        aria-label={`Баланс счёта «${a.name}», ${a.currency}`}
-        title="Нажмите, чтобы изменить баланс"
+        aria-label={`Сумма «${a.name}», ${a.currency}`}
+        title="Нажмите, чтобы изменить сумму"
         inputMode="decimal"
         value={editing ? v : pretty(a.balance, a.currency)}
         aria-invalid={bad}
@@ -56,27 +56,25 @@ function Amount({ a, onBalance }: { a: Account; onBalance: RowHandlers['onBalanc
   )
 }
 
-/** Account rows with inline balance editing; `showPlace` adds where the account is kept to the meta line. */
-export function AccountRows({ list, settings, catalog, showPlace, showCategory = true, onTag, ...h }: { list: Account[]; settings: Settings; catalog: Catalog; showPlace?: boolean; showCategory?: boolean; onTag?: (t: string) => void } & RowHandlers) {
+/** Place rows with inline amount editing; the meta line shows the category and tags. */
+export function AccountRows({ list, settings, catalog, showCategory = true, onTag, ...h }: { list: Account[]; settings: Settings; catalog: Catalog; showCategory?: boolean; onTag?: (t: string) => void } & RowHandlers) {
   const base = settings.base_currency
   return (
     <div className="acc-list">
       {list.map((a) => {
         const r = rateFor(a.currency, settings)
-        const def = categoryDef(catalog, a.kind, a.category)
-        const pl = showPlace ? placeDef(catalog, a.institution) : null
-        const pt = placeTypeDef(catalog, pl?.type)
-        const meta = [showCategory ? a.category : null, pl ? `${pt ? pt.icon + ' ' : ''}${pl.name}` : null].filter(Boolean).join(' · ')
+        const def = categoryDef(catalog, a.category)
+        const meta = showCategory ? a.category : ''
         return (
           <div className="acc" key={a.id}>
             <Glyph icon={def.icon} color={def.color} size={40} />
             <div className="acc-body">
-              <button type="button" className="acc-name" onClick={() => h.onEdit(a)} title="Открыть счёт">{a.name}</button>
+              <button type="button" className="acc-name" onClick={() => h.onEdit(a)} title="Изменить">{a.name}</button>
               {(meta || !!a.tags?.length) && (
                 <div className="acc-meta">
                   {meta && <span>{meta}</span>}
                   {a.tags?.map((t) => onTag
-                    ? <button key={t} type="button" className="tag small-tag" onClick={() => onTag(t)} aria-label={`Показать счета с тегом ${t}`}>#{t}</button>
+                    ? <button key={t} type="button" className="tag small-tag" onClick={() => onTag(t)} aria-label={`Показать места с тегом ${t}`}>#{t}</button>
                     : <span key={t} className="tag small-tag">#{t}</span>)}
                 </div>
               )}

@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react'
 
 export type Route =
   | { page: 'overview' }
-  | { page: 'accounts' }
-  | { page: 'places'; type?: string | null }
-  | { page: 'place'; name: string }
+  | { page: 'places'; category?: string | null }
   | { page: 'categories' }
   | { page: 'history' }
 
@@ -18,19 +16,17 @@ const decode = (s: string) => {
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, '')
-  // "banks" is the old name of "places": keep old links working.
-  const m = /^(?:places|banks)\/(.*)$/.exec(h)
-  if (m) return { page: 'place', name: decode(m[1]) }
-  const q = /^(?:places|banks)(?:\?type=(.*))?$/.exec(h)
-  if (q) return { page: 'places', type: q[1] == null ? null : decode(q[1]) }
-  if (h === 'accounts' || h === 'categories' || h === 'history') return { page: h }
+  const q = /^places\?category=(.*)$/.exec(h)
+  if (q) return { page: 'places', category: decode(q[1]) }
+  // "accounts" and "banks" are old names of this screen: keep old links working.
+  if (/^(places|accounts|banks)(\/.*|\?.*)?$/.test(h)) return { page: 'places' }
+  if (h === 'categories' || h === 'history') return { page: h }
   return { page: 'overview' }
 }
 
 export function hrefFor(r: Route): string {
   switch (r.page) {
-    case 'place': return `#places/${encodeURIComponent(r.name)}`
-    case 'places': return r.type == null ? '#places' : `#places?type=${encodeURIComponent(r.type)}`
+    case 'places': return r.category == null ? '#places' : `#places?category=${encodeURIComponent(r.category)}`
     case 'overview': return '#'
     default: return `#${r.page}`
   }

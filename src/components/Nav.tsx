@@ -1,16 +1,15 @@
 import { hrefFor, type Route } from '../hooks/useRoute'
 import { Icon, type IconName } from './Icon'
 
-type Page = 'overview' | 'accounts' | 'places' | 'categories' | 'history'
+type Page = 'overview' | 'places' | 'categories' | 'history'
 const ITEMS: { page: Page; label: string; short?: string; icon: IconName }[] = [
   { page: 'overview', label: 'Обзор', icon: 'dashboard' },
-  { page: 'accounts', label: 'Счета', icon: 'wallet' },
-  { page: 'places', label: 'Места', icon: 'pin' },
-  { page: 'categories', label: 'Категории', short: 'Теги', icon: 'tags' },
+  { page: 'places', label: 'Места', icon: 'wallet' },
+  { page: 'categories', label: 'Категории', icon: 'tags' },
   { page: 'history', label: 'История', icon: 'history' },
 ]
 
-const activePage = (r: Route): Page => (r.page === 'place' ? 'places' : r.page)
+const activePage = (r: Route): Page => r.page
 
 export function SideNav({ route, email, counts, onLogout }: { route: Route; email?: string; counts: Partial<Record<Page, number>>; onLogout: () => void }) {
   return (

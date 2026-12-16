@@ -1,5 +1,5 @@
 import { toBase } from './money'
-import { NO_PLACE, type Account, type Catalog, type Settings } from './types'
+import type { Account, Settings } from './types'
 
 export interface Group {
   key: string | null
@@ -11,8 +11,8 @@ export interface Group {
 }
 
 /**
- * Accounts grouped by any key: a place, a category, a place type, a tag or a currency.
- * A key function may return several keys (an account with two tags is in both groups)
+ * Places grouped by any key: a category, a tag or a currency.
+ * A key function may return several keys (a place with two tags is in both groups)
  * or none (null), which collects into one "empty" group shown last.
  */
 export function groupAccounts(
@@ -36,24 +36,11 @@ export function groupAccounts(
     .sort((a, b) => (a.key == null ? 1 : b.key == null ? -1 : b.assets + b.liabilities - (a.assets + a.liabilities)))
 }
 
-/** Accounts by the place they are kept in. */
-export const groupByPlace = (accounts: Account[], s: Settings, emptyName = 'Без места') =>
-  groupAccounts(accounts, s, (a) => a.institution ?? null, emptyName)
-
-export const plural = (n: number, one = 'счёт', few = 'счёта', many = 'счетов') =>
+/** "1 место", "3 места", "7 мест" (any word forms can be passed). */
+export const plural = (n: number, one = 'место', few = 'места', many = 'мест') =>
   `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many}`
 
-/** Every place: from the catalog (even with no accounts yet) and from accounts, plus "no place". */
-export function allPlaces(accounts: Account[], catalog: Catalog, s: Settings): Group[] {
-  const groups = groupByPlace(accounts, s, NO_PLACE)
-  for (const p of catalog.places) {
-    if (!groups.some((g) => g.key === p.name)) groups.push({ key: p.name, name: p.name, accounts: [], assets: 0, liabilities: 0, net: 0 })
-  }
-  const none = groups.filter((g) => g.key == null)
-  return [...groups.filter((g) => g.key != null), ...none]
+/** Tags and the catalog need the newer database columns. */
+export function needsMigration(schema: { tags: boolean; catalog: boolean }) {
+  return !schema.tags || !schema.catalog
 }
-
-export function needsMigration(schema: { institution: boolean; tags: boolean; catalog: boolean }) {
-  return !schema.institution || !schema.tags || !schema.catalog
-}
-

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../lib/api'
-import { cleanTags, normalizeCatalog } from '../lib/catalog'
+import { cleanTags, normalizeCatalog, planMergeIntoPlaces } from '../lib/catalog'
 import { monthKey, totals } from '../lib/money'
-import { DEFAULT_SETTINGS, type Account, type Catalog, type Kind, type Settings, type Snapshot } from '../lib/types'
+import { DEFAULT_SETTINGS, type Account, type Catalog, type CategoryDef, type LegacyCatalog, type Settings, type Snapshot } from '../lib/types'
 
 type Status = 'loading' | 'ready' | 'error'
 
@@ -19,7 +19,7 @@ export function usePortfolio(userId: string) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(0)
   const [schema, setSchema] = useState<api.Schema>({ institution: true, tags: true, catalog: true })
-  const [stored, setStored] = useState<Partial<Catalog> | null>(null)
+  const [stored, setStored] = useState<Catalog | LegacyCatalog | null>(null)
   const localKey = `nw-catalog-${userId}`
   const dirty = useRef(false)
 
@@ -125,7 +125,7 @@ export function usePortfolio(userId: string) {
     return run(() => api.deleteSnapshot(month))
   }
 
-  // ---- Catalog: the user's own categories, place types, places and tags ----
+  // ---- Catalog: the user's own categories, and tags ----
   const catalog = useMemo(() => normalizeCatalog(stored, accounts), [stored, accounts])
 
   const saveCatalog = (c: Catalog) => {
@@ -137,42 +137,39 @@ export function usePortfolio(userId: string) {
     return run(() => api.saveCatalog(c))
   }
 
-  /** Rename a category, or merge it into another one when `to` already exists. */
-  const renameCategory = (kind: Kind, from: string, to: string, def?: Partial<Catalog['categories'][number]>) => {
-    const exists = from !== to && catalog.categories.some((c) => c.kind === kind && c.name === to)
+  /** Rename a category (with a new icon/colour), or merge it into another one when `to` already exists. */
+  const renameCategory = (from: string, to: string, def: Partial<CategoryDef> = {}) => {
+    const exists = from !== to && catalog.categories.some((c) => c.name === to)
     const categories = exists
-      ? catalog.categories.filter((c) => !(c.kind === kind && c.name === from))
-      : catalog.categories.map((c) => (c.kind === kind && c.name === from ? { ...c, ...def, name: to } : c))
+      ? catalog.categories.filter((c) => c.name !== from)
+      : catalog.categories.map((c) => (c.name === from ? { ...c, ...def, name: to } : c))
     saveCatalog({ ...catalog, categories })
     if (from === to) return
-    setAccounts((l) => l.map((a) => (a.kind === kind && a.category === from ? { ...a, category: to } : a)))
-    return run(() => api.moveAccounts('category', from, to, kind))
-  }
-
-  /** Rename a place (or merge into another), optionally changing its type. */
-  const renamePlace = (from: string | null, to: string | null, type?: string | null, base: Catalog = catalog) => {
-    const others = base.places.filter((p) => p.name !== from)
-    let places = others
-    if (to) {
-      const cur = base.places.find((p) => p.name === from)
-      const target = others.find((p) => p.name === to)
-      const nextType = type !== undefined ? type : target?.type ?? cur?.type ?? null
-      places = target ? others.map((p) => (p.name === to ? { ...p, type: nextType } : p)) : [...others, { name: to, type: nextType }]
-    }
-    saveCatalog({ ...base, places })
-    if (from === to) return
     touch()
-    setAccounts((l) => l.map((a) => ((a.institution ?? null) === from ? { ...a, institution: to } : a)))
-    return run(() => api.moveAccounts('institution', from, to))
+    setAccounts((l) => l.map((a) => (a.category === from ? { ...a, category: to } : a)))
+    return run(() => api.moveAccounts('category', from, to))
   }
 
-  /** Add a place (no accounts yet) or set the type of an existing one. */
-  const putPlace = (name: string, type: string | null, base: Catalog = catalog) => {
-    const exists = base.places.some((p) => p.name === name)
-    saveCatalog({ ...base, places: exists ? base.places.map((p) => (p.name === name ? { ...p, type } : p)) : [...base.places, { name, type }] })
-  }
+  /** Places from older versions that are still split into several accounts inside one bank. */
+  const mergePlan = useMemo(
+    () => planMergeIntoPlaces(accounts, (stored && !(stored as Catalog).version ? stored : null) as LegacyCatalog | null, catalog.categories),
+    [accounts, stored, catalog.categories],
+  )
 
-  const deletePlace = (name: string) => saveCatalog({ ...catalog, places: catalog.places.filter((p) => p.name !== name) })
+  /** Fold old accounts into one place per bank (and side and currency). */
+  const mergeIntoPlaces = () => {
+    const { keep, remove } = mergePlan
+    touch()
+    setAccounts((l) => l.filter((a) => !remove.some((r) => r.id === a.id)).map((a) => {
+      const k = keep.find((x) => x.id === a.id)
+      return k ? { ...a, ...k.patch } : a
+    }))
+    saveCatalog(catalog)
+    return run(async () => {
+      for (const k of keep) await api.updateAccount(k.id, k.patch)
+      for (const r of remove) await api.deleteAccount(r.id)
+    })
+  }
 
   /** Rename a tag on every account (merging duplicates), or remove it when `to` is null. */
   const renameTag = (from: string, to: string | null) => {
@@ -192,7 +189,7 @@ export function usePortfolio(userId: string) {
   return {
     accounts, snapshots, settings, totals: t, status, error, saving: saving > 0, schema, catalog,
     addAccount, editAccount, removeAccount, restoreAccount, putSnapshot, removeSnapshot, updateSettings,
-    saveCatalog, renameCategory, renamePlace, putPlace, deletePlace, renameTag,
+    saveCatalog, renameCategory, renameTag, mergePlan, mergeIntoPlaces,
     reload, clearError: () => setError(null),
   }
 }

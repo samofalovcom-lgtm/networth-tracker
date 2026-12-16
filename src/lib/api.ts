@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Account, Catalog, Settings, Snapshot } from './types'
+import type { Account, Catalog, LegacyCatalog, Settings, Snapshot } from './types'
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -47,7 +47,7 @@ async function selectSettings() {
   return res
 }
 
-export async function loadAll(): Promise<{ accounts: Account[]; snapshots: Snapshot[]; settings: Settings | null; catalog: Partial<Catalog> | null; schema: Schema }> {
+export async function loadAll(): Promise<{ accounts: Account[]; snapshots: Snapshot[]; settings: Settings | null; catalog: Catalog | LegacyCatalog | null; schema: Schema }> {
   Object.assign(schema, { institution: true, tags: true, catalog: true })
   const [a, s, st] = await Promise.all([selectAccounts(), supabase.from('snapshots').select(SNAP_COLS).order('month'), selectSettings()])
   const num = <T extends object>(r: T, keys: (keyof T)[]) => {
@@ -55,7 +55,7 @@ export async function loadAll(): Promise<{ accounts: Account[]; snapshots: Snaps
     for (const k of keys) (o as Record<keyof T, unknown>)[k] = Number(o[k])
     return o
   }
-  const row = check(st) as (Settings & { catalog?: Partial<Catalog> }) | null
+  const row = check(st) as (Settings & { catalog?: Catalog | LegacyCatalog }) | null
   const catalog = row?.catalog && Object.keys(row.catalog).length ? row.catalog : null
   return {
     accounts: ((check(a) ?? []) as unknown as Account[]).map((r) => ({ ...num(r, ['balance']), tags: r.tags ?? [] })),
